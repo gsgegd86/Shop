@@ -75,5 +75,6 @@ supPoll();setInterval(function(){if(!document.hidden)supPoll()},3000);
 async function supSend(){var i=document.getElementById('supInput'),t=i.value.trim();if(!t)return;i.value='';
 try{var r=await fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tid:tid,text:t,name:document.getElementById('supName').value,contact:document.getElementById('supContact').value,page:'/support'})});var d=await r.json();if(!r.ok){addMsg(document.getElementById('supMsgs'),'a',d.error||'حصلت مشكلة');return}supPoll()}catch(e){addMsg(document.getElementById('supMsgs'),'a','حصلت مشكلة في الاتصال')}}
 </script>
+<script src="/static/admin-entry.js?v=1" defer></script>
 </body>
 </html>
