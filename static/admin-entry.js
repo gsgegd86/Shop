@@ -98,8 +98,13 @@
     });
   }
 
-  link.addEventListener('click', function (e) {
+  // Capture phase on document: runs before the page's own handlers and before
+  // the anchor's default action, so 5 quick taps never navigate away.
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !(t === logo || logo.contains(t) || (link !== logo && link.contains(t)))) return;
     e.preventDefault();
+    e.stopPropagation();
     count++;
     clearTimeout(timer);
     if (count >= 5) { count = 0; open(); return; }
@@ -107,5 +112,5 @@
       if (count === 1) location.href = link.getAttribute('href') || '/';
       count = 0;
     }, 450);
-  });
+  }, true);
 })();
