@@ -15,7 +15,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2309090b'/><path d='M56 18 34 56h16l-6 26 24-40H52z' fill='%23e11d48'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css?v=5">
+<link rel="stylesheet" href="/static/app.css?v=6">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Product","name":{{ p.name|tojson }},"description":{{ (p.description or p.name)|tojson }},
 {% if p.mainImage %}"image":[{{ p.mainImage|tojson }}],{% endif %}
@@ -81,18 +81,19 @@
       </div>
       <div class="pp-actions">
         <a href="/?add={{ p.id }}" class="btn btn-primary"><svg class="ico"><use href="#i-bag"/></svg> أضف للسلة واشتري</a>
-        <button type="button" class="btn btn-dark" onclick="document.getElementById('askBox').classList.toggle('open');document.getElementById('askBox').scrollIntoView({behavior:'smooth',block:'center'})"><svg class="ico"><use href="#i-wa"/></svg> اسأل عن المنتج</button>
+        <button type="button" class="btn btn-dark" onclick="openSupport()"><svg class="ico"><use href="#i-wa"/></svg> دعم مباشر</button>
       </div>
-      <div id="askBox" class="ask-box">
-        <h4>اسأل عن المنتج</h4>
-        <input id="askName" placeholder="اسمك (اختياري)" maxlength="80">
-        <input id="askContact" placeholder="رقم واتساب أو إيميل للرد عليك" maxlength="120">
-        <textarea id="askText" rows="3" placeholder="اكتب سؤالك هنا" maxlength="800"></textarea>
-        <button type="button" class="btn btn-primary" id="askSend" onclick="sendAsk()">إرسال السؤال</button>
-        <div id="askMsg" class="ask-msg"></div>
-        {% if settings.contact and settings.contact.whatsapp and settings.contact.whatsapp not in ('201000000000','') %}<a class="ask-wa" target="_blank" rel="noopener" href="https://wa.me/{{ settings.contact.whatsapp|replace('+','')|replace(' ','') }}?text={{ ('عندي سؤال عن: ' ~ p.name)|urlencode }}">أو كلمنا مباشرة على واتساب</a>{% endif %}
+      <div class="ai-box" id="aiBox">
+        <div class="ai-head"><span class="ai-dot"></span><b>مساعد المتجر الذكي</b><small>بيشرحلك المنتج ويجاوب أسئلتك</small></div>
+        <div class="ai-explain" id="aiExplain">{% if p.aiExplain %}{{ p.aiExplain }}{% else %}<span class="ai-load">بجهز لك شرح المنتج...</span>{% endif %}</div>
+        <div class="ai-msgs" id="aiMsgs"></div>
+        <div class="ai-form"><input id="aiInput" placeholder="اسأل عن المنتج أي حاجة..." maxlength="400" onkeydown="if(event.key==='Enter')aiSend()"><button type="button" class="btn btn-primary" id="aiBtn" onclick="aiSend()">اسأل</button></div>
       </div>
-      <div class="pp-actions" style="display:none">
+      <div id="supPanel" class="sup-panel">
+        <div class="sup-top"><b>الدعم المباشر</b><button type="button" onclick="closeSupport()" aria-label="إغلاق">×</button></div>
+        <div class="sup-msgs" id="supMsgs"><div class="sup-note">اكتب رسالتك وهنرد عليك هنا في أسرع وقت.</div></div>
+        <div id="supInfo" class="sup-info"><input id="supName" placeholder="اسمك" maxlength="80"><input id="supContact" placeholder="واتساب أو إيميل (اختياري)" maxlength="120"></div>
+        <div class="ai-form"><input id="supInput" placeholder="اكتب رسالتك..." maxlength="1000" onkeydown="if(event.key==='Enter')supSend()"><button type="button" class="btn btn-primary" onclick="supSend()">إرسال</button></div>
       </div>
       <div class="trust-row">
         <div><svg class="ico"><use href="#i-shield"/></svg> دفع مؤمّن</div>
@@ -147,10 +148,20 @@ document.getElementById('year').textContent=new Date().getFullYear();
 if(S.storeLogo){document.getElementById('brandLogo').innerHTML='<img src="'+S.storeLogo+'" alt="'+n+'">';}})();
 </script>
 <script>
-async function sendAsk(){var m=document.getElementById('askMsg'),b=document.getElementById('askSend');m.className='ask-msg';m.textContent='';b.disabled=true;
-try{var r=await fetch('/api/questions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:{{ p.id|tojson }},name:document.getElementById('askName').value,contact:document.getElementById('askContact').value,text:document.getElementById('askText').value})});
-var d=await r.json();if(!r.ok){m.className='ask-msg err';m.textContent=d.error||'حصلت مشكلة، جرب تاني';}else{m.className='ask-msg ok';m.textContent='وصل سؤالك، هنرد عليك قريب.';document.getElementById('askText').value='';}}
-catch(e){m.className='ask-msg err';m.textContent='حصلت مشكلة في الاتصال';}b.disabled=false;}
+var PID={{ p.id|tojson }},aiHist=[];
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function addMsg(box,cls,t){var d=document.createElement('div');d.className='m '+cls;d.textContent=t;box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
+(function(){var el=document.getElementById('aiExplain');if(el.querySelector('.ai-load')){fetch('/api/ai/explain/'+encodeURIComponent(PID)).then(function(r){return r.json()}).then(function(d){el.textContent=d.text||'اسألني عن أي تفصيلة في المنتج وأنا أشرحها لك.'}).catch(function(){el.textContent='اسألني عن أي تفصيلة في المنتج وأنا أشرحها لك.'})}})();
+async function aiSend(){var i=document.getElementById('aiInput'),q=i.value.trim();if(!q)return;var box=document.getElementById('aiMsgs'),b=document.getElementById('aiBtn');addMsg(box,'u',q);i.value='';aiHist.push({role:'user',content:q});b.disabled=true;var w=addMsg(box,'a','...');
+try{var r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:PID,messages:aiHist})});var d=await r.json();if(r.ok){w.textContent=d.text;aiHist.push({role:'assistant',content:d.text})}else{w.textContent=d.error||'حصلت مشكلة، جرب تاني';aiHist.pop()}}catch(e){w.textContent='حصلت مشكلة في الاتصال';aiHist.pop()}b.disabled=false}
+var tid=localStorage.getItem('supTid');if(!tid||!/^[0-9a-f]{24}$/.test(tid)){tid=Array.from(crypto.getRandomValues(new Uint8Array(12))).map(function(x){return x.toString(16).padStart(2,'0')}).join('');localStorage.setItem('supTid',tid)}
+var supLast=0,supTimer=null,supSeen={};
+function renderSup(ms){var box=document.getElementById('supMsgs');ms.forEach(function(m){var k=m.ts+m.who;if(supSeen[k])return;supSeen[k]=1;addMsg(box,m.who==='buyer'?'u':'a',m.text);if(m.ts>supLast)supLast=m.ts});if(ms.length)document.getElementById('supInfo').style.display='none'}
+async function supPoll(){try{var r=await fetch('/api/support/'+tid+'?after='+supLast);var d=await r.json();renderSup(d.messages||[])}catch(e){}}
+function openSupport(){document.getElementById('supPanel').classList.add('open');supPoll();if(!supTimer)supTimer=setInterval(function(){if(!document.hidden)supPoll()},3000)}
+function closeSupport(){document.getElementById('supPanel').classList.remove('open');clearInterval(supTimer);supTimer=null}
+async function supSend(){var i=document.getElementById('supInput'),t=i.value.trim();if(!t)return;i.value='';
+try{var r=await fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tid:tid,text:t,name:document.getElementById('supName').value,contact:document.getElementById('supContact').value,page:location.pathname})});var d=await r.json();if(!r.ok){addMsg(document.getElementById('supMsgs'),'a',d.error||'حصلت مشكلة');return}supPoll()}catch(e){addMsg(document.getElementById('supMsgs'),'a','حصلت مشكلة في الاتصال')}}
 </script>
 </body>
 </html>

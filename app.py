@@ -17,7 +17,7 @@ ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD') or ''
 DATABASE_URL = os.environ.get('DATABASE_URL') or ''
 PG = DATABASE_URL.startswith('postgres')
 ADMIN_ENABLED = bool(ADMIN_PATH and ADMIN_PASSWORD and len(ADMIN_PATH) >= 12)
-import re as _re
+import re as _re, hashlib as _hl
 _lock = threading.Lock()
 MAX_FILE_BYTES = 15 * 1024 * 1024  # decoded size limit for any uploaded file
 
@@ -659,6 +659,15 @@ if ADMIN_ENABLED:
         d = request.get_json(silent=True) or {}
         if not isinstance(d.get('products'), list) or not isinstance(d.get('settings'), dict):
             return jsonify(error='bad data'), 400
+        try:
+            old = {x.get('id'): x for x in (kv_get('products') or []) if isinstance(x, dict)}
+            for x in d['products']:
+                o = old.get(x.get('id')) if isinstance(x, dict) else None
+                if o and o.get('aiExplain') and not x.get('aiExplain'):
+                    x['aiExplain'] = o['aiExplain']; x['aiSrc'] = o.get('aiSrc')
+            ai_fill_explanations(d['products'], limit=3)
+        except Exception:
+            pass
         kv_set('settings', d['settings']); kv_set('products', d['products'])
         return jsonify(ok=True)
 
@@ -1266,6 +1275,189 @@ def page_refund():
                            content=legal_text('refund'), content_html=md_to_html(legal_text('refund')), updated=(s.get('legal') or {}).get('updated', ''))
 
 
+
+# ---------------- v6: Groq AI assistant + live support ----------------
+GROQ_DEFAULT_MODELS = 'llama-3.3-70b-versatile,openai/gpt-oss-120b,meta-llama/llama-4-scout-17b-16e-instruct,llama-3.1-8b-instant'
+
+
+def groq_models():
+    return [m.strip() for m in (os.environ.get('GROQ_MODELS') or GROQ_DEFAULT_MODELS).split(',') if m.strip()]
+
+
+def groq_chat(messages, max_tokens=500, temperature=0.3, budget=20):
+    """Call Groq with automatic fallback across models. Returns text or None."""
+    key = os.environ.get('GROQ_API_KEY') or ''
+    if not key:
+        return None
+    start = time.time()
+    for model in groq_models():
+        left = budget - (time.time() - start)
+        if left < 3:
+            break
+        try:
+            body = json.dumps({'model': model, 'messages': messages, 'max_tokens': max_tokens, 'temperature': temperature}).encode()
+            req = _urlreq.Request('https://api.groq.com/openai/v1/chat/completions', data=body, method='POST',
+                                  headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'User-Agent': 'shop/1.0'})
+            with _urlreq.urlopen(req, timeout=min(10, left)) as r:
+                d = json.loads(r.read().decode())
+            txt = ((d.get('choices') or [{}])[0].get('message') or {}).get('content') or ''
+            txt = _re.sub(r'<think>.*?</think>', '', txt, flags=_re.S).strip()
+            if txt:
+                return txt
+        except Exception:
+            continue
+    return None
+
+
+def product_facts(p):
+    kind = {'digital': 'منتج رقمي (تسليم فوري بعد تأكيد الدفع)', 'service': 'خدمة (تنفيذ بعد تأكيد الدفع)'}.get(p.get('type'), 'منتج مادي (شحن)')
+    parts = ['الاسم: %s' % p.get('name', ''), 'النوع: %s' % kind, 'السعر: %s ج.م' % p.get('price', '')]
+    if p.get('oldPrice'):
+        parts.append('السعر قبل الخصم: %s ج.م' % p.get('oldPrice'))
+    if p.get('category'):
+        parts.append('التصنيف: %s' % p.get('category'))
+    if p.get('description'):
+        parts.append('الوصف: %s' % p.get('description'))
+    return '\n'.join(parts)
+
+
+AI_SYS = ('أنت مساعد متجر بيشرح المنتجات بالعامية المصرية البسيطة والودودة. '
+          'اعتمد فقط على بيانات المنتج المكتوبة تحت. ممنوع تخترع مواصفات أو مميزات أو أسعار مش مذكورة. '
+          'لو السؤال إجابته مش في البيانات قول بصراحة إنك مش متأكد وانصح العميل يتواصل مع الدعم المباشر. '
+          'خلي الرد قصير ومفيد.')
+
+
+def ai_explain(p):
+    txt = groq_chat([
+        {'role': 'system', 'content': AI_SYS},
+        {'role': 'user', 'content': 'بيانات المنتج:\n%s\n\nاشرح المنتج للعميل في 3 إلى 5 جمل قصيرة: إيه هو، بيعمل إيه، وأهم تفاصيله. من غير عناوين ولا رموز زيادة.' % product_facts(p)}],
+        max_tokens=350)
+    return txt
+
+
+def _src_hash(p):
+    return _hl.sha1(('%s|%s|%s|%s|%s' % (p.get('name'), p.get('description'), p.get('price'), p.get('category'), p.get('type'))).encode()).hexdigest()[:12]
+
+
+def ai_fill_explanations(products, limit=3):
+    """Generate explanations for new/changed products. Mutates the list; returns True if changed."""
+    changed = False
+    n = 0
+    for p in products:
+        if not isinstance(p, dict) or not p.get('name'):
+            continue
+        h = _src_hash(p)
+        if p.get('aiExplain') and p.get('aiSrc') == h:
+            continue
+        if n >= limit:
+            break
+        n += 1
+        t = ai_explain(p)
+        if t:
+            p['aiExplain'] = t; p['aiSrc'] = h; changed = True
+    return changed
+
+
+@app.get('/api/ai/explain/<pid>')
+def api_ai_explain(pid):
+    products = kv_get('products') or []
+    p = next((x for x in products if x.get('id') == pid), None)
+    if not p:
+        return jsonify(error='not found'), 404
+    if p.get('aiExplain') and p.get('aiSrc') == _src_hash(p):
+        return jsonify(text=p['aiExplain'])
+    if limited('aiexp:' + ip(), 20, 3600):
+        return jsonify(error='busy'), 429
+    t = ai_explain(p)
+    if not t:
+        return jsonify(error='unavailable'), 503
+    p['aiExplain'] = t; p['aiSrc'] = _src_hash(p)
+    kv_set('products', products)
+    return jsonify(text=t)
+
+
+@app.post('/api/ai/chat')
+def api_ai_chat():
+    if limited('aichat:' + ip(), 40, 3600):
+        return jsonify(error='كتير أوي دلوقتي، جرب بعد شوية أو كلم الدعم المباشر'), 429
+    d = request.get_json(silent=True) or {}
+    products = kv_get('products') or []
+    p = next((x for x in products if x.get('id') == clean(d.get('productId'), 80)), None)
+    if not p:
+        return jsonify(error='المنتج غير موجود'), 404
+    hist = []
+    for m in (d.get('messages') or [])[-6:]:
+        if isinstance(m, dict) and m.get('role') in ('user', 'assistant'):
+            c = clean(m.get('content'), 500)
+            if c:
+                hist.append({'role': m['role'], 'content': c})
+    if not hist or hist[-1]['role'] != 'user':
+        return jsonify(error='اكتب سؤالك'), 400
+    ctx = AI_SYS + '\n\nبيانات المنتج:\n' + product_facts(p)
+    if p.get('aiExplain'):
+        ctx += '\n\nشرح سابق للمنتج:\n' + p['aiExplain']
+    t = groq_chat([{'role': 'system', 'content': ctx}] + hist, max_tokens=350)
+    if not t:
+        return jsonify(error='المساعد مش متاح دلوقتي، اضغط دعم مباشر وهنرد عليك.'), 503
+    return jsonify(text=t)
+
+
+def _support_init():
+    run('CREATE TABLE IF NOT EXISTS support_msgs (id TEXT PRIMARY KEY, tid TEXT NOT NULL, data TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)')
+
+
+def _support_rows(tid, after=0):
+    _support_init()
+    rows = run('SELECT id, data, created FROM support_msgs WHERE tid=? AND created>? ORDER BY created', (tid, after), 'all') or []
+    out = []
+    for r in rows:
+        x = json.loads(r[1]); x['id'] = r[0]; x['ts'] = r[2]; out.append(x)
+    return out
+
+
+def _valid_tid(t):
+    return bool(t) and len(t) == 24 and all(c in '0123456789abcdef' for c in t)
+
+
+@app.post('/api/support')
+def api_support_send():
+    d = request.get_json(silent=True) or {}
+    tid = clean(d.get('tid'), 24)
+    if not _valid_tid(tid):
+        return jsonify(error='bad thread'), 400
+    if limited('support:' + ip(), 30, 3600):
+        return jsonify(error='رسائل كتير، جرب بعد شوية'), 429
+    text = clean(d.get('text'), 1000)
+    if not text:
+        return jsonify(error='اكتب رسالتك'), 400
+    _support_init()
+    prior = _support_rows(tid)
+    name = clean(d.get('name'), 80) or 'زائر'
+    contact = clean(d.get('contact'), 120)
+    meta = {}
+    if not prior:
+        meta = {'name': name, 'contact': contact, 'page': clean(d.get('page'), 160)}
+    run('INSERT INTO support_msgs (id, tid, data, created) VALUES (?,?,?,?)',
+        (secrets.token_hex(6), tid, json.dumps(dict(meta, who='buyer', text=text), ensure_ascii=False), time.time()))
+    first = (prior[0] if prior else meta)
+    try:
+        notify_owner('رسالة دعم مباشر جديدة', 'من: %s %s\n%s' % (first.get('name', name), first.get('contact', ''), text))
+    except Exception:
+        pass
+    return jsonify(ok=True)
+
+
+@app.get('/api/support/<tid>')
+def api_support_poll(tid):
+    if not _valid_tid(tid):
+        return jsonify(messages=[])
+    try:
+        after = float(request.args.get('after') or 0)
+    except Exception:
+        after = 0
+    return jsonify(messages=[{'who': m['who'], 'text': m['text'], 'ts': m['ts']} for m in _support_rows(tid, after)])
+
+
 @app.post('/api/questions')
 def api_question_create():
     if limited('question:' + ip(), 8, 3600):
@@ -1309,11 +1501,16 @@ def product_page(pid):
                            reviews=review_rows(pid)[:30], related=rel, base=PUBLIC_BASE())
 
 
+@app.get('/support')
+def support_page():
+    return render_template('support.html', boot=boot_json(), settings=settings_all(), base=PUBLIC_BASE())
+
+
 @app.get('/sitemap.xml')
 def sitemap():
     root = PUBLIC_BASE()
     products = kv_get('products') or []
-    urls = ['%s/' % root, '%s/terms' % root, '%s/privacy' % root, '%s/refund' % root]
+    urls = ['%s/' % root, '%s/support' % root, '%s/terms' % root, '%s/privacy' % root, '%s/refund' % root]
     urls += ['%s/p/%s' % (root, _urlparse.quote(p['id'])) for p in products if p.get('id')]
     body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in urls:
@@ -1388,6 +1585,50 @@ if ADMIN_ENABLED:
         if e: return e
         run('DELETE FROM reviews WHERE id=?', (rid,))
         return jsonify(ok=True)
+
+    @app.get(b5 + '/api/support')
+    def a_support_threads():
+        e = need_admin()
+        if e: return e
+        _support_init()
+        rows = run('SELECT tid, data, created FROM support_msgs ORDER BY created', (), 'all') or []
+        th = {}
+        for r in rows:
+            x = json.loads(r[1])
+            t = th.setdefault(r[0], {'tid': r[0], 'name': '', 'contact': '', 'page': '', 'last': '', 'lastWho': '', 'ts': 0, 'count': 0})
+            if x.get('name'): t['name'] = x['name']; t['contact'] = x.get('contact', ''); t['page'] = x.get('page', '')
+            t['last'] = x.get('text', '')[:120]; t['lastWho'] = x.get('who'); t['ts'] = r[2]; t['count'] += 1
+        return jsonify(threads=sorted(th.values(), key=lambda t: -t['ts']))
+
+    @app.get(b5 + '/api/support/<tid>')
+    def a_support_thread(tid):
+        e = need_admin()
+        if e: return e
+        if not _valid_tid(tid): return jsonify(messages=[])
+        return jsonify(messages=[{'who': m['who'], 'text': m['text'], 'ts': m['ts']} for m in _support_rows(tid)])
+
+    @app.post(b5 + '/api/support/<tid>')
+    def a_support_reply(tid):
+        e = need_admin()
+        if e: return e
+        if not _valid_tid(tid): return jsonify(error='bad'), 400
+        text = clean((request.get_json(silent=True) or {}).get('text'), 1000)
+        if not text: return jsonify(error='empty'), 400
+        _support_init()
+        run('INSERT INTO support_msgs (id, tid, data, created) VALUES (?,?,?,?)',
+            (secrets.token_hex(6), tid, json.dumps({'who': 'owner', 'text': text}, ensure_ascii=False), time.time()))
+        return jsonify(ok=True)
+
+    @app.post(b5 + '/api/ai/regenerate')
+    def a_ai_regen():
+        e = need_admin()
+        if e: return e
+        products = kv_get('products') or []
+        for p in products:
+            p.pop('aiExplain', None)
+        ch = ai_fill_explanations(products, limit=4)
+        kv_set('products', products)
+        return jsonify(ok=True, changed=ch)
 
     @app.get(b5 + '/api/questions')
     def a_questions():

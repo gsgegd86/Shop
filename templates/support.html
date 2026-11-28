@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="red-black">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>الدعم والمساعدة | {{ settings.storeName }}</title>
+<meta name="description" content="مركز الدعم: أسئلة شائعة وتواصل مباشر مع فريق {{ settings.storeName }}.">
+<link rel="canonical" href="{{ base }}/support">
+<meta property="og:title" content="الدعم والمساعدة | {{ settings.storeName }}">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2309090b'/><path d='M56 18 34 56h16l-6 26 24-40H52z' fill='%23e11d48'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css?v=6">
+</head>
+<body>
+<script>window.__BOOT__ = {{ boot|safe }};</script>
+<div class="announce"><div class="announce-in"><span class="dot"></span><span id="announceText"></span></div></div>
+<header class="site-head">
+  <div class="wrap head-in">
+    <a href="/" class="brand"><span class="brand-logo" id="brandLogo"><svg class="ico" style="font-size:19px"><use href="#i-bolt"/></svg></span><span><span class="brand-name" id="brandName">المتجر</span><span class="brand-tag">جودة مضمونة • تسليم فوري</span></span></a>
+    <div style="margin-inline-start:auto;display:flex;gap:8px">
+      <a href="/" class="btn btn-ghost" style="padding:10px 16px;font-size:12.5px"><svg class="ico"><use href="#i-arrow-r"/></svg> المتجر</a>
+      <a href="/my" class="btn btn-primary" style="padding:10px 16px;font-size:12.5px"><svg class="ico"><use href="#i-box"/></svg> مشترياتي</a>
+    </div>
+  </div>
+</header>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+</defs></svg>
+<section class="page-head"><div class="wrap"><div class="crumb"><a href="/">الرئيسية</a><span class="sep">/</span><span>الدعم</span></div>
+<h1>مركز الدعم والمساعدة</h1><p>لقيت إجابتك في الأسئلة الشائعة؟ لو لأ، ابعتلنا رسالة وهنرد عليك هنا.</p></div></section>
+<main class="wrap">
+<div class="sup-grid">
+ <section class="legal-card">
+  <h2 style="margin-top:0">الأسئلة الشائعة</h2>
+  <details class="faq" open><summary>إزاي أستلم المنتج الرقمي؟</summary><p>بعد ما نأكد الدفع، الطلب بيتحول لمكتمل وبتلاقي روابط التحميل في صفحة "مشترياتي" وعلى الإيميل. الروابط خاصة وبتنتهي بعد 30 يوم.</p></details>
+  <details class="faq"><summary>إزاي أدفع؟</summary><p>بنقبل فودافون كاش وانستاباي. حوّل المبلغ وارفع إثبات الدفع (نص أو صورة) في صفحة الطلب، وبنأكد في أسرع وقت.</p></details>
+  <details class="faq"><summary>الدفع اتأخر في التأكيد، أعمل إيه؟</summary><p>ابعت لنا رسالة من النموذج هنا ومعاها رقم الطلب وهنراجعه.</p></details>
+  <details class="faq"><summary>الملف فيه مشكلة أو مش بيفتح؟</summary><p>ابعتلنا رقم الطلب والمشكلة وهنستبدله أو نصلحه. شوف <a href="/refund">سياسة الاسترجاع</a>.</p></details>
+  <details class="faq"><summary>فين طلباتي؟</summary><p>سجّل دخول وافتح <a href="/my">مشترياتي</a> تلاقي كل طلباتك وحالتها.</p></details>
+  <details class="faq"><summary>في مساعد ذكي يشرحلي المنتج؟</summary><p>أيوه، في كل صفحة منتج مساعد ذكي بيشرح المنتج ويجاوب أسئلتك.</p></details>
+ </section>
+ <section class="legal-card sup-ticket">
+  <h2 style="margin-top:0">تواصل مع الدعم</h2>
+  <div class="tk-status" id="tkStatus">تذكرة جديدة</div>
+  <div class="sup-msgs" id="supMsgs"><div class="sup-note">اكتب رسالتك وهنرد عليك هنا في أسرع وقت. الرد بيظهر لوحده.</div></div>
+  <div id="supInfo" class="sup-info"><input id="supName" placeholder="اسمك" maxlength="80"><input id="supContact" placeholder="واتساب أو إيميل (اختياري)" maxlength="120"></div>
+  <div class="ai-form"><input id="supInput" placeholder="اكتب رسالتك..." maxlength="1000" onkeydown="if(event.key==='Enter')supSend()"><button type="button" class="btn btn-primary" onclick="supSend()">إرسال</button></div>
+ </section>
+</div>
+</main>
+<footer class="site-foot">
+  <div class="wrap foot-bottom" style="margin-top:0;border:0;padding-top:0">
+    <span>© <span id="year"></span> <span id="footName">المتجر</span> — كل الحقوق محفوظة.</span>
+    <span><a href="/terms">الشروط</a> • <a href="/privacy">الخصوصية</a> • <a href="/refund">الاسترجاع</a></span>
+  </div>
+</footer>
+<script>
+(function(){var B=window.__BOOT__||{},S=B.settings||{};document.documentElement.setAttribute('data-theme',S.theme||'red-black');
+var n=S.storeName||'المتجر';document.getElementById('brandName').textContent=n;document.getElementById('footName').textContent=n;
+document.getElementById('announceText').textContent=S.announcement||'تسليم فوري للمنتجات الرقمية بعد تأكيد الدفع';
+document.getElementById('year').textContent=new Date().getFullYear();
+if(S.storeLogo){document.getElementById('brandLogo').innerHTML='<img src="'+S.storeLogo+'" alt="'+n+'">';}})();
+</script>
+<script>
+function addMsg(box,cls,t){var d=document.createElement('div');d.className='m '+cls;d.textContent=t;box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
+var tid=localStorage.getItem('supTid');if(!tid||!/^[0-9a-f]{24}$/.test(tid)){tid=Array.from(crypto.getRandomValues(new Uint8Array(12))).map(function(x){return x.toString(16).padStart(2,'0')}).join('');localStorage.setItem('supTid',tid)}
+var supLast=0,supSeen={};
+function renderSup(ms){var box=document.getElementById('supMsgs');ms.forEach(function(m){var k=m.ts+m.who;if(supSeen[k])return;supSeen[k]=1;addMsg(box,m.who==='buyer'?'u':'a',m.text);if(m.ts>supLast)supLast=m.ts});
+if(ms.length){document.getElementById('supInfo').style.display='none';var last=ms[ms.length-1],s=document.getElementById('tkStatus');s.textContent=last.who==='owner'?'تم الرد':'قيد المراجعة';s.className='tk-status '+(last.who==='owner'?'ok':'wait')}}
+async function supPoll(){try{var r=await fetch('/api/support/'+tid+'?after='+supLast);var d=await r.json();renderSup(d.messages||[])}catch(e){}}
+supPoll();setInterval(function(){if(!document.hidden)supPoll()},3000);
+async function supSend(){var i=document.getElementById('supInput'),t=i.value.trim();if(!t)return;i.value='';
+try{var r=await fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tid:tid,text:t,name:document.getElementById('supName').value,contact:document.getElementById('supContact').value,page:'/support'})});var d=await r.json();if(!r.ok){addMsg(document.getElementById('supMsgs'),'a',d.error||'حصلت مشكلة');return}supPoll()}catch(e){addMsg(document.getElementById('supMsgs'),'a','حصلت مشكلة في الاتصال')}}
+</script>
+</body>
+</html>

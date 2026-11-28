@@ -596,6 +596,9 @@
         <button onclick="switchAdminTab('reviews')" id="tabBtn-reviews" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-star ml-1.5"></i> التقييمات
         </button>
+        <button onclick="switchAdminTab('support')" id="tabBtn-support" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-headset ml-1.5"></i> الدعم المباشر
+        </button>
         <button onclick="switchAdminTab('questions')" id="tabBtn-questions" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-circle-question ml-1.5"></i> الأسئلة
         </button>
@@ -1033,6 +1036,22 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
             <button onclick="loadReviewsTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
           </div>
           <div id="adminReviewsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <div id="adminTab-support" class="admin-tab-content hidden space-y-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div><h3 class="text-lg font-black"><i class="fa-solid fa-headset text-orange-400 ml-1.5"></i> صندوق الدعم المباشر</h3>
+            <p class="text-xs text-zinc-400">رسائل الزباين بتوصل هنا. ردك بيظهر لهم خلال ثواني. بيتحدث لوحده كل 5 ثواني.</p></div>
+            <button onclick="loadSupportTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
+          </div>
+          <div id="adminSupportList" class="space-y-2.5"></div>
+          <div id="adminSupportThread" class="hidden bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center"><b id="supThreadTitle" class="text-sm"></b><button onclick="closeSupportThread()" class="text-xs text-zinc-400">إغلاق</button></div>
+            <div id="supThreadMsgs" class="space-y-2 max-h-72 overflow-auto"></div>
+            <div class="flex gap-2"><input id="supReplyInput" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white" placeholder="اكتب ردك..." onkeydown="if(event.key==='Enter')sendSupportReply()"><button onclick="sendSupportReply()" class="px-4 py-2 rounded-xl bg-theme-primary text-white text-sm font-black">إرسال</button></div>
+          </div>
         </div>
       </div>
 
@@ -2143,6 +2162,9 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       if (tabName === 'files') loadAdminFiles();
       if (tabName === 'reviews') loadReviewsTab();
       if (tabName === 'questions') loadQuestionsTab();
+      if (tabName === 'support') { loadSupportTab(); }
+      if (window._supT) { clearInterval(window._supT); window._supT = null; }
+      if (tabName === 'support') window._supT = setInterval(function () { if (!document.hidden) { loadSupportTab(true); } }, 5000);
       if (tabName === 'carts') loadCartsTab();
       if (tabName === 'notify') loadNotifyForm();
       if (tabName === 'content') loadContentForm();
@@ -2817,6 +2839,35 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
     return '/img/' + d.id;
   }
 
+  var supCur = null;
+  async function loadSupportTab(quiet) {
+    const box = document.getElementById('adminSupportList');
+    try {
+      const d = await adminFetch('/api/support');
+      const list = d.threads || [];
+      if (!list.length) { box.innerHTML = '<p class="text-xs text-zinc-500">مفيش رسائل لسه.</p>'; }
+      else box.innerHTML = list.map(function (t) { return `<button onclick="openSupportThread('${t.tid}')" class="w-full text-right bg-zinc-950 border ${t.lastWho === 'buyer' ? 'border-orange-500' : 'border-zinc-800'} rounded-2xl p-3 block">
+          <div class="flex justify-between gap-2"><b class="text-sm">${escapeHtml(t.name || 'زائر')} <span class="text-[11px] text-zinc-500" dir="ltr">${escapeHtml(t.contact || '')}</span></b>${t.lastWho === 'buyer' ? '<span class="text-[10px] bg-orange-500 text-white px-2 py-0.5 rounded-lg font-black">جديد</span>' : ''}</div>
+          <p class="text-xs text-zinc-400 mt-1">${escapeHtml(t.last)}</p></button>`; }).join('');
+      if (supCur) refreshSupportThread();
+    } catch (e) { if (!quiet) box.innerHTML = '<p class="text-xs text-rose-400">تعذر التحميل</p>'; }
+  }
+  async function refreshSupportThread() {
+    const d = await adminFetch('/api/support/' + supCur);
+    document.getElementById('supThreadMsgs').innerHTML = (d.messages || []).map(function (m) { return `<div class="text-xs p-2 rounded-xl ${m.who === 'buyer' ? 'bg-zinc-800 text-white' : 'bg-orange-600 text-white mr-8'}">${escapeHtml(m.text)}</div>`; }).join('');
+  }
+  async function openSupportThread(tid) {
+    supCur = tid; document.getElementById('adminSupportThread').classList.remove('hidden');
+    document.getElementById('supThreadTitle').textContent = 'محادثة ' + tid.slice(0, 6);
+    await refreshSupportThread();
+  }
+  function closeSupportThread() { supCur = null; document.getElementById('adminSupportThread').classList.add('hidden'); }
+  async function sendSupportReply() {
+    const i = document.getElementById('supReplyInput'), t = i.value.trim();
+    if (!t || !supCur) return; i.value = '';
+    try { await adminFetch('/api/support/' + supCur, { method: 'POST', body: { text: t } }); await refreshSupportThread(); loadSupportTab(true); }
+    catch (e) { showToast('تعذر الإرسال', 'error'); }
+  }
   async function loadQuestionsTab() {
     const box = document.getElementById('adminQuestionsList');
     box.innerHTML = '<p class="text-xs text-zinc-500">جاري التحميل...</p>';

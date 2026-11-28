@@ -459,3 +459,19 @@ ul{margin:0;padding:0;list-style:none}
 .ask-box input,.ask-box textarea{width:100%;padding:12px;border:1px solid #d4d4d4;border-radius:12px;font:inherit;background:#fff}
 .ask-msg{font-size:13px;font-weight:700}.ask-msg.ok{color:#15803d}.ask-msg.err{color:#dc2626}
 .ask-wa{font-size:13px;color:#16a34a;font-weight:800;text-align:center}
+
+.ai-box{border:1px solid #fdba74;background:linear-gradient(180deg,#fff7ed,#fff);border-radius:18px;padding:16px;margin:0 0 14px}
+.ai-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ai-head small{color:var(--ink-3);font-size:12px;width:100%}
+.ai-dot{width:10px;height:10px;border-radius:50%;background:#f97316;box-shadow:0 0 0 4px rgba(249,115,22,.2)}
+.ai-explain{margin:10px 0;font-size:14.5px;line-height:1.9;color:var(--ink-2);white-space:pre-line}.ai-load{color:var(--ink-3)}
+.ai-msgs,.sup-msgs{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto}
+.m{padding:9px 13px;border-radius:14px;font-size:14px;max-width:88%;white-space:pre-line}.m.u{background:#0b0b0f;color:#fff;align-self:flex-start}.m.a{background:#f4f4f5;color:#111;align-self:flex-end}
+.ai-form{display:flex;gap:8px;margin-top:10px}.ai-form input{flex:1;padding:11px;border:1px solid #d4d4d4;border-radius:12px;font:inherit;background:#fff;min-width:0}.ai-form .btn{flex:0 0 auto;min-width:0;padding:10px 18px}
+.sup-panel{display:none;border:1px solid #e5e5e5;background:#fff;border-radius:18px;padding:14px;margin:0 0 14px;box-shadow:0 10px 30px rgba(0,0,0,.08)}.sup-panel.open{display:block}
+.sup-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.sup-top button{border:0;background:none;font-size:24px;cursor:pointer}
+.sup-note{font-size:13px;color:var(--ink-3)}.sup-info{display:flex;gap:8px;margin-top:10px}.sup-info input{flex:1;padding:10px;border:1px solid #d4d4d4;border-radius:12px;font:inherit;min-width:0}
+
+.sup-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;padding:22px 0 46px;align-items:start}
+@media(max-width:820px){.sup-grid{grid-template-columns:1fr}}
+.faq{border-bottom:1px solid var(--line);padding:12px 0}.faq summary{cursor:pointer;font-weight:800}.faq p{color:var(--ink-2);margin:8px 0 0;font-size:14px}
+.tk-status{display:inline-block;padding:4px 12px;border-radius:99px;background:#f4f4f5;font-size:12px;font-weight:800;margin-bottom:10px}.tk-status.ok{background:#dcfce7;color:#15803d}.tk-status.wait{background:#ffedd5;color:#c2410c}
