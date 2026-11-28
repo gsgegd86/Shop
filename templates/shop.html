@@ -363,6 +363,9 @@
         </div>
         <div class="field" id="notesBlock" style="display:none"><label>تفاصيل الخدمة المطلوبة</label><textarea id="custNotes" placeholder="اشرح المطلوب بالتفصيل، وتقدر ترفع ملف توضيحي بعد الطلب من مشترياتي"></textarea></div>
         <div class="field"><label>طريقة الدفع *</label><div class="pay-list" id="payList"></div></div>
+        <div class="field" id="deliveryBlock"><label>طريقة استلام المنتج</label>
+          <select id="custDch" onchange="document.getElementById('dchWrap').style.display=this.value==='site'?'none':''"><option value="site">على الموقع (صفحة طلباتي)</option><option value="telegram">تيليجرام</option><option value="whatsapp">واتساب</option></select>
+          <div id="dchWrap" style="display:none"><input id="custDcontact" placeholder="يوزر تيليجرام أو رقم واتساب" style="margin-top:8px" maxlength="80"></div></div>
         <label class="check"><input type="checkbox" id="agreeTerms" required><span>أوافق على <a href="/terms" target="_blank">الشروط والأحكام</a> و<a href="/refund" target="_blank">سياسة الاسترجاع</a></span></label>
         <button type="submit" class="btn btn-primary btn-block" id="submitBtn"><svg class="ico"><use href="#i-check"/></svg> تأكيد الطلب</button>
         <p style="font-size:11px;color:var(--ink-3);text-align:center;line-height:1.8">بعد التأكيد هتظهرلك بيانات التحويل، وترفع إثبات الدفع من صفحة "مشترياتي". التسليم بعد تأكيد الدفع.</p>
@@ -694,7 +697,7 @@ async function submitOrder(e){
   const payload = {
     customerName: $('custName').value.trim(), phone: $('custPhone').value.trim(),
     address: $('custAddress').value.trim(), governorate: $('custGov').value,
-    paymentMethod: method, serviceNotes: $('custNotes').value.trim(),
+    paymentMethod: method, serviceNotes: $('custNotes').value.trim(), deliveryChannel: $('custDch').value, deliveryContact: $('custDcontact').value.trim(),
     items: cart.map(it=>({productId:it.productId, qty:it.qty}))
   };
   btn.disabled = true; btn.style.opacity=.7; btn.innerHTML = 'جاري إنشاء الطلب...';

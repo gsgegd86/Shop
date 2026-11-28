@@ -155,6 +155,8 @@ def public_order(o):
         'paymentNote': o.get('paymentNote', ''), 'deliveryNote': o.get('deliveryNote', ''),
         'serviceNotes': o.get('serviceNotes', ''), 'hasBrief': bool(o.get('brief')),
         'downloads': dls, 'deliveryFiles': files,
+        'deliveryChannel': o.get('deliveryChannel', 'site'), 'deliveryContact': o.get('deliveryContact', ''),
+        'deliveryItems': [{'text': x.get('text', ''), 'fileId': x.get('fileId'), 'name': x.get('name'), 'mime': x.get('mime'), 'ts': x.get('ts')} for x in o.get('deliveryItems', [])],
         'kind': o.get('kind', 'physical'),
     }
 
@@ -379,6 +381,11 @@ def create_order():
     addr, gov = clean(d.get('address'), 400), clean(d.get('governorate'), 60)
     method = clean(d.get('paymentMethod'), 30)
     notes = clean(d.get('serviceNotes'), 1000)
+    dch = clean(d.get('deliveryChannel'), 12)
+    if dch not in ('site', 'telegram', 'whatsapp'): dch = 'site'
+    dcontact = clean(d.get('deliveryContact'), 80)
+    if dch != 'site' and not dcontact:
+        return jsonify(error='اكتب يوزر تيليجرام أو رقم واتساب للتسليم'), 400
     if not name or not phone:
         return jsonify(error='يرجى إدخال الاسم والهاتف'), 400
     catalog = {p['id']: p for p in (kv_get('products') or [])}
@@ -422,7 +429,7 @@ def create_order():
     order = {
         'id': oid, 'customerName': name, 'phone': phone, 'address': addr, 'governorate': gov,
         'items': items, 'total': total + shipping, 'shipping': shipping, 'kind': kind,
-        'paymentMethod': method, 'serviceNotes': notes,
+        'paymentMethod': method, 'serviceNotes': notes, 'deliveryChannel': dch, 'deliveryContact': dcontact,
         'status': 'pending_payment', 'history': [{'status': 'pending_payment', 'ts': now, 'note': ''}],
         'createdAt': stamp, 'userId': user['id'], 'email': user['email'],
     }
@@ -433,8 +440,8 @@ def create_order():
         pass
     try:
         notify_owner('طلب جديد %s' % oid,
-                     'العميل: %s\nالهاتف: %s\nطريقة الدفع: %s\nالمنتجات: %s' % (
-                         name, phone, method, '، '.join('%s ×%d' % (i['name'], i['qty']) for i in items)),
+                     'العميل: %s\nالهاتف: %s\nطريقة الدفع: %s\nالتسليم: %s %s\nالمنتجات: %s' % (
+                         name, phone, method, {'site': 'على الموقع', 'telegram': 'تيليجرام', 'whatsapp': 'واتساب'}[dch], dcontact, '، '.join('%s ×%d' % (i['name'], i['qty']) for i in items)),
                      order)
     except Exception:
         pass
@@ -474,6 +481,19 @@ def notifs_read():
             n['read'] = True
             run('UPDATE notifs SET data=? WHERE id=?', (json.dumps(n, ensure_ascii=False), rid))
     return jsonify(ok=True)
+
+@app.get('/api/orders/<oid>/delivery/<fid>')
+def buyer_delivery_file(oid, fid):
+    user, o = own_order(oid)
+    if not o: abort(404)
+    allowed = {x.get('fileId') for x in o.get('deliveryItems', [])} | {x.get('fileId') for x in o.get('deliveryFiles', [])}
+    if fid not in allowed: abort(404)
+    f = get_file(fid)
+    if not f: abort(404)
+    name = next((x.get('name') for x in o.get('deliveryItems', []) if x.get('fileId') == fid), 'file') or 'file'
+    disp = 'inline' if f['mime'].startswith('image/') or f['mime'] == 'application/pdf' else 'attachment'
+    return Response(f['raw'], content_type=f['mime'], headers={'Content-Disposition': '%s; filename*=UTF-8\'\'%s' % (disp, _urlparse.quote(name)), 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store'})
+
 
 @app.post('/api/orders/<oid>/receipt')
 def upload_receipt(oid):
@@ -695,7 +715,8 @@ if ADMIN_ENABLED:
                 label = STATUS_LABELS.get(st, st)
                 body = note or ''
                 add_notif(uid, 'تحديث طلبك %s: %s' % (o['id'], label), body, o['id'])
-            if st == 'paid':
+            manual = o.get('deliveryChannel') in ('telegram', 'whatsapp') or kv_get('deliveryMode') == 'manual'
+            if st == 'paid' and not manual:
                 issue_tokens(o)
                 kinds = {it.get('type') for it in o.get('items', [])}
                 if kinds and kinds <= {'digital'}:
@@ -1584,6 +1605,51 @@ if ADMIN_ENABLED:
         e = need_admin()
         if e: return e
         run('DELETE FROM reviews WHERE id=?', (rid,))
+        return jsonify(ok=True)
+
+    @app.get(b5 + '/api/delivery-mode')
+    def a_dmode_get():
+        e = need_admin()
+        if e: return e
+        return jsonify(mode=kv_get('deliveryMode') or 'auto')
+
+    @app.put(b5 + '/api/delivery-mode')
+    def a_dmode_put():
+        e = need_admin()
+        if e: return e
+        m = (request.get_json(silent=True) or {}).get('mode')
+        kv_set('deliveryMode', 'manual' if m == 'manual' else 'auto')
+        return jsonify(ok=True)
+
+    @app.post(b5 + '/api/orders/<oid>/deliver')
+    def a_order_deliver(oid):
+        e = need_admin()
+        if e: return e
+        o = get_order(oid)
+        if not o: return jsonify(error='not found'), 404
+        d = request.get_json(silent=True) or {}
+        text = clean(d.get('text'), 2000)
+        item = {'ts': time.time(), 'text': text}
+        if d.get('file'):
+            mime, raw = parse_data_url(d.get('file'), allow_any=True)
+            if not raw:
+                return jsonify(error='الملف غير مدعوم أو أكبر من 15 ميجا'), 400
+            fname = clean(d.get('name'), 120) or 'file'
+            item.update({'fileId': save_file('delivery-' + oid + '-' + fname, mime, raw, 'delivery'), 'name': fname, 'mime': mime})
+        if not text and not item.get('fileId'):
+            return jsonify(error='اكتب نص أو اختار ملف'), 400
+        o.setdefault('deliveryItems', []).append(item)
+        if d.get('markDelivered') and o.get('status') in ('paid', 'in_progress', 'shipped'):
+            o['status'] = 'delivered'
+            o.setdefault('history', []).append({'status': 'delivered', 'ts': time.time(), 'note': 'تسليم يدوي'})
+        save_order(o)
+        if o.get('userId'):
+            add_notif(o['userId'], 'وصلك تسليم لطلبك %s' % oid, text[:200] or item.get('name', ''), oid)
+        if o.get('email'):
+            try:
+                email_buyer(o['email'], 'تم تسليم طلبك %s' % oid, 'أهلاً %s،\nوصلك تسليم جديد لطلبك %s. افتح صفحة مشترياتك لعرضه:\n%s/my' % (o.get('customerName', ''), oid, PUBLIC_BASE()))
+            except Exception:
+                pass
         return jsonify(ok=True)
 
     @app.get(b5 + '/api/support')

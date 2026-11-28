@@ -191,6 +191,15 @@
             <p class="font-black text-sm text-emerald-900"><i class="fa-solid fa-gift"></i> ملفات مسلّمة من الإدارة — اطلب رابط التحميل من الدعم:</p>
             ${o.deliveryFiles.map(f => `<div class="text-xs font-bold text-zinc-700 bg-white rounded-xl px-3 py-2 border border-emerald-200">📎 ${esc(f.name)}</div>`).join('')}
           </div>` : ''}
+          ${o.deliveryChannel && o.deliveryChannel !== 'site' ? `<div class="bg-zinc-50 border border-zinc-200 rounded-2xl p-3 text-xs font-bold text-zinc-600">استلام عبر ${o.deliveryChannel === 'telegram' ? 'تيليجرام' : 'واتساب'}: <span dir="ltr">${esc(o.deliveryContact || '')}</span> — هنبعتلك المنتج بعد تأكيد الدفع، وهيظهر هنا كمان.</div>` : ''}
+          ${(o.deliveryItems || []).length ? `<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+            <p class="font-black text-sm text-emerald-900"><i class="fa-solid fa-gift"></i> تسليم من الإدارة:</p>
+            ${o.deliveryItems.map(x => `<div class="bg-white border border-emerald-200 rounded-xl p-3 space-y-2">
+              ${x.text ? `<div class="text-sm font-bold text-zinc-800 whitespace-pre-line">${esc(x.text)}</div>` : ''}
+              ${x.fileId && (x.mime || '').startsWith('image/') ? `<a href="/api/orders/${o.id}/delivery/${x.fileId}" target="_blank"><img src="/api/orders/${o.id}/delivery/${x.fileId}" alt="${esc(x.name || '')}" class="rounded-xl max-h-64"></a>` : ''}
+              ${x.fileId && !(x.mime || '').startsWith('image/') ? `<a href="/api/orders/${o.id}/delivery/${x.fileId}" class="inline-flex items-center gap-1.5 text-xs font-black text-emerald-700"><i class="fa-solid fa-download"></i> تحميل ${esc(x.name || 'الملف')}</a>` : ''}
+            </div>`).join('')}
+          </div>` : ''}
           ${o.deliveryNote ? `<div class="bg-zinc-50 border border-zinc-200 rounded-2xl p-3.5 text-xs font-bold text-zinc-700 whitespace-pre-line">${esc(o.deliveryNote)}</div>` : ''}
           ${['completed','delivered','paid'].includes(o.status) ? `<a href="/p/${encodeURIComponent(o.items[0].productId)}" class="flex items-center justify-center gap-2 bg-amber-50 border border-amber-200 hover:border-amber-400 rounded-2xl px-4 py-2.5 text-xs font-black text-amber-900 transition-colors"><i class="fa-solid fa-star"></i> قيّم تجربتك واكتب رأيك</a>` : ''}
 

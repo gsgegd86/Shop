@@ -750,6 +750,10 @@
 
       <!-- ==================== TAB 2: ORDERS MANAGEMENT (ACCEPT / EDIT / REJECT / DELETE) ==================== -->
       <div id="adminTab-orders" class="admin-tab-content hidden">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 mb-3 text-white flex items-center justify-between gap-3 flex-wrap">
+          <div><b class="text-sm"><i class="fa-solid fa-truck-fast text-emerald-400 ml-1.5"></i> وضع التسليم</b><p class="text-xs text-zinc-400">تلقائي: التسليم بعد تأكيد الدفع بروابط التحميل. يدوي: إنت اللي بتسلّم من زر "تسليم يدوي" في الطلب. الطلبات اللي العميل اختار فيها تيليجرام أو واتساب بتتسلّم يدوي دايماً.</p></div>
+          <select id="deliveryModeSel" onchange="setDeliveryMode(this.value)" class="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"><option value="auto">تلقائي</option><option value="manual">يدوي</option></select>
+        </div>
         <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
             <div>
@@ -2156,7 +2160,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       activeBtn.classList.remove('text-zinc-400');
       activeBtn.classList.add('bg-theme-primary', 'text-white');
 
-      if (tabName === 'orders') renderAdminOrders();
+      if (tabName === 'orders') { renderAdminOrders(); loadDeliveryMode(); }
       if (tabName === 'products') renderAdminProducts();
       if (tabName === 'payments') loadPaymentsForm();
       if (tabName === 'files') loadAdminFiles();
@@ -2531,6 +2535,13 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
             <a href="${API_BASE}/api/orders/${order.id}/file/${receipt.fileId}" target="_blank" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-black">عرض الإيصال</a>
           </div>` : ''}
 
+          ${order.deliveryChannel && order.deliveryChannel !== 'site' ? `<div class="bg-teal-500/10 border border-teal-500/30 rounded-xl p-3 text-xs text-teal-200"><span class="font-black">طلب الاستلام عبر ${order.deliveryChannel === 'telegram' ? 'تيليجرام' : 'واتساب'}:</span> <span dir="ltr">${esc(order.deliveryContact || '')}</span></div>` : ''}
+          ${(order.deliveryItems || []).length ? `<div class="text-xs text-emerald-300 font-bold space-y-1">${order.deliveryItems.map(x => `<div><i class="fa-solid fa-paper-plane ml-1"></i>تم إرسال: ${esc(x.text ? x.text.slice(0, 60) : '')} ${x.name ? '📎 ' + esc(x.name) : ''}</div>`).join('')}</div>` : ''}
+          ${['paid', 'in_progress', 'shipped', 'delivered', 'completed'].includes(order.status) ? `<details class="bg-zinc-900 border border-zinc-800 rounded-xl p-3"><summary class="cursor-pointer text-xs font-black text-emerald-400"><i class="fa-solid fa-paper-plane ml-1"></i> تسليم يدوي للعميل (نص / ملف / صورة)</summary>
+            <div class="mt-2 space-y-2"><textarea id="mdText-${order.id}" rows="3" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white" placeholder="اكتب رسالة أو كود أو رابط للعميل"></textarea>
+            <input id="mdFile-${order.id}" type="file" class="text-xs text-zinc-400">
+            <label class="flex items-center gap-2 text-xs text-zinc-400"><input id="mdDone-${order.id}" type="checkbox" checked> علّم الطلب "تم التسليم"</label>
+            <button onclick="manualDeliver('${order.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">إرسال لصفحة طلب العميل</button></div></details>` : ''}
           ${order.serviceNotes ? `<div class="bg-sky-500/10 border border-sky-500/30 rounded-xl p-3 text-xs text-sky-200"><span class="font-black">تفاصيل الخدمة المطلوبة:</span> <span class="whitespace-pre-line">${esc(order.serviceNotes)}</span></div>` : ''}
           ${brief.fileId ? `<div class="text-xs"><a href="${API_BASE}/api/orders/${order.id}/file/${brief.fileId}" target="_blank" class="text-sky-400 font-bold underline"><i class="fa-solid fa-paperclip"></i> ملف العميل التوضيحي: ${esc(brief.name || 'brief')}</a></div>` : ''}
           ${(order.deliveryFiles || []).length ? `<div class="text-xs text-violet-300 font-bold space-y-1">${order.deliveryFiles.map(f => `<div><i class="fa-solid fa-gift ml-1"></i>ملف تسليم مرفوع: ${esc(f.name)}</div>`).join('')}</div>` : ''}
@@ -2554,6 +2565,21 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       changeOrderStatus(orderId, 'rejected', note || 'الإيصال غير واضح أو المبلغ غير صحيح');
     }
 
+    async function setDeliveryMode(m) { try { await adminFetch('/api/delivery-mode', { method: 'PUT', body: { mode: m } }); showToast('تم حفظ وضع التسليم'); } catch (e) { showToast('تعذر الحفظ', 'error'); } }
+    async function loadDeliveryMode() { try { const d = await adminFetch('/api/delivery-mode'); document.getElementById('deliveryModeSel').value = d.mode || 'auto'; } catch (e) {} }
+    async function manualDeliver(orderId) {
+      const text = document.getElementById('mdText-' + orderId).value.trim();
+      const fi = document.getElementById('mdFile-' + orderId).files[0];
+      const done = document.getElementById('mdDone-' + orderId).checked;
+      if (!text && !fi) { showToast('اكتب نص أو اختار ملف', 'error'); return; }
+      if (fi && fi.size > 15 * 1024 * 1024) { showToast('الملف أكبر من 15 ميجا', 'error'); return; }
+      const send = async (file) => {
+        try { await adminFetch('/api/orders/' + encodeURIComponent(orderId) + '/deliver', { method: 'POST', body: { text: text, file: file, name: fi ? fi.name : '', markDelivered: done } }); showToast('تم الإرسال للعميل'); refreshOrders(); }
+        catch (e) { showToast('تعذر الإرسال', 'error'); }
+      };
+      if (!fi) { send(null); return; }
+      const rd = new FileReader(); rd.onload = () => send(rd.result); rd.readAsDataURL(fi);
+    }
     async function deliverOrderFile(orderId, input) {
       const file = input.files[0];
       input.value = '';
