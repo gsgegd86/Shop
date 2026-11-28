@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>دخول</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#09090b;color:#fff;font-family:system-ui,sans-serif}
+form{background:#121215;border:1px solid #27272a;border-radius:24px;padding:32px;width:320px;text-align:center}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:14px;border:1px solid #3f3f46;background:#09090b;color:#fff;margin:16px 0;text-align:center}
+button{width:100%;padding:12px;border:0;border-radius:14px;background:#e11d48;color:#fff;font-weight:800;cursor:pointer}.e{color:#fb7185;font-size:13px}</style></head>
+<body><form method="post" action="{{ base }}/login"><h2>لوحة التحكم</h2>{% if error %}<div class="e">كلمة المرور غير صحيحة</div>{% endif %}
+<input type="password" name="password" placeholder="كلمة المرور" autocomplete="current-password" required autofocus><button>دخول</button></form></body></html>
