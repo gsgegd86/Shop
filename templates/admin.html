@@ -587,6 +587,12 @@
         <button onclick="switchAdminTab('appearance')" id="tabBtn-appearance" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-palette ml-1.5"></i> الهوية والثيمات والإعدادات
         </button>
+        <button onclick="switchAdminTab('payments')" id="tabBtn-payments" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-money-bill-wave ml-1.5"></i> طرق الدفع والشحن
+        </button>
+        <button onclick="switchAdminTab('files')" id="tabBtn-files" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-folder-open ml-1.5"></i> الملفات الرقمية
+        </button>
       </div>
 
       <!-- ==================== TAB 1: PRODUCTS MANAGEMENT (ADD / EDIT / DELETE + MULTI IMAGES) ==================== -->
@@ -633,6 +639,32 @@
                 <input type="checkbox" id="prodFeatured" class="w-4 h-4 accent-rose-600" />
                 <span class="text-xs font-bold text-zinc-300">منتج مميز: يظهر في الواجهة المتحركة أعلى الصفحة الرئيسية</span>
               </label>
+
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">نوع المنتج *</label>
+                <select id="prodType" onchange="toggleProductTypeFields()" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary">
+                  <option value="digital">رقمي: ملف / بوت / تصميم (تسليم فوري بعد الدفع)</option>
+                  <option value="service">خدمة: تنفيذ حسب طلب العميل</option>
+                  <option value="physical">مادي: يحتاج عنوان وشحن</option>
+                </select>
+              </div>
+
+              <div id="digitalFields" class="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800 space-y-2.5">
+                <label class="block text-xs font-bold text-violet-400"><i class="fa-solid fa-file-arrow-down ml-1"></i>تسليم المنتج الرقمي (يظهر للمشتري بعد قبول الدفع فقط)</label>
+                <div id="prodFilesList" class="space-y-1.5"></div>
+                <button type="button" onclick="pickProductFiles()" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-folder-open text-violet-400"></i>
+                  <span>اختيار من الملفات المرفوعة (تبويب الملفات الرقمية)</span>
+                </button>
+                <div>
+                  <label class="block text-xs font-bold text-zinc-400 mb-1">أو رابط سري (Mega / Drive / Telegram) يظهر بعد الدفع</label>
+                  <input type="text" id="prodSecretLink" dir="ltr" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none focus:border-theme-primary" />
+                </div>
+              </div>
+
+              <div id="serviceFields" class="hidden bg-zinc-950 p-3.5 rounded-2xl border border-sky-900/50">
+                <p class="text-xs font-bold text-sky-300 leading-relaxed"><i class="fa-solid fa-screwdriver-wrench ml-1"></i>الخدمات: العميل يكتب تفاصيل المطلوب ويرفع ملفاً توضيحياً عند الطلب، وأنت تنفذ وترفع ملف التسليم من إدارة الطلبات.</p>
+              </div>
 
               <!-- Main Product Image (Upload or URL) -->
               <div class="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800 space-y-2.5">
@@ -710,10 +742,15 @@
             <button onclick="exportOrdersCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black"><i class="fa-solid fa-file-csv ml-1"></i> تصدير CSV</button>
             <select id="adminOrderFilter" onchange="renderAdminOrders()" class="bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2 text-xs font-bold text-white">
               <option value="all">جميع الطلبات</option>
-              <option value="pending">قيد الانتظار</option>
-              <option value="accepted">مقبول / جاري التجهيز</option>
-              <option value="delivered">تم التوصيل</option>
+              <option value="pending_payment">بانتظار الدفع</option>
+              <option value="under_review">قيد مراجعة الدفع</option>
+              <option value="paid">تم قبول الدفع</option>
+              <option value="in_progress">قيد التنفيذ</option>
+              <option value="shipped">تم الشحن</option>
+              <option value="delivered">تم التسليم</option>
+              <option value="completed">مكتمل</option>
               <option value="rejected">مرفوض</option>
+              <option value="cancelled">ملغي</option>
             </select>
           </div>
 
@@ -865,6 +902,111 @@
         </div>
       </div>
 
+      <!-- ==================== TAB: PAYMENT METHODS, SHIPPING & CONTACT ==================== -->
+      <div id="adminTab-payments" class="admin-tab-content hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="space-y-5">
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="font-black flex items-center gap-2"><i class="fa-solid fa-mobile-screen text-rose-500"></i> فودافون كاش</span>
+                <input type="checkbox" id="payVodafoneOn" class="w-5 h-5 accent-rose-600" />
+              </label>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">رقم المحفظة اللي العميل يحوّل عليها</label>
+                <input type="text" id="payVodafoneNumber" dir="ltr" placeholder="010xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">تعليمات تظهر للعميل (اختياري)</label>
+                <textarea id="payVodafoneInst" rows="2" placeholder="مثال: حوّل المبلغ وارفع صورة الإيصال، التسليم خلال دقائق من التأكيد" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
+              </div>
+            </div>
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="font-black flex items-center gap-2"><i class="fa-solid fa-building-columns text-emerald-500"></i> انستاباي (InstaPay)</span>
+                <input type="checkbox" id="payInstapayOn" class="w-5 h-5 accent-rose-600" />
+              </label>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">عنوان الحساب / رقم الموبايل على انستاباي</label>
+                <input type="text" id="payInstapayAddr" dir="ltr" placeholder="name@instapay أو 010xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">تعليمات تظهر للعميل (اختياري)</label>
+                <textarea id="payInstapayInst" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
+              </div>
+            </div>
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="font-black flex items-center gap-2"><i class="fa-solid fa-bitcoin-sign text-amber-500"></i> كريبتو (Crypto)</span>
+                <input type="checkbox" id="payCryptoOn" class="w-5 h-5 accent-rose-600" />
+              </label>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">المحافظ: سطر لكل عملة (العملة: العنوان)</label>
+                <textarea id="payCryptoWallets" rows="3" dir="ltr" placeholder="USDT (TRC20): TXxxxx...
+BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">تعليمات تظهر للعميل (اختياري)</label>
+                <textarea id="payCryptoInst" rows="2" placeholder="مثال: ابعت رقم العملية (Hash) مع صورة الإيصال" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-5">
+            <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <h3 class="font-black flex items-center gap-2"><i class="fa-solid fa-truck-fast text-cyan-400"></i> الشحن (للمنتجات المادية فقط)</h3>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-xs font-bold text-zinc-300">تفعيل الشحن وإضافته للطلبات المادية</span>
+                <input type="checkbox" id="shipEnabled" class="w-5 h-5 accent-rose-600" />
+              </label>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">تكلفة الشحن الموحدة (ج.م) — 0 يعني مجاني</label>
+                <input type="number" id="shipFlat" min="0" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+              </div>
+            </div>
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <h3 class="font-black flex items-center gap-2"><i class="fa-brands fa-whatsapp text-emerald-400"></i> التواصل والدعم</h3>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">رقم واتساب الدعم (بالكود الدولي بدون +)</label>
+                <input type="text" id="settingWhatsapp" dir="ltr" placeholder="2010xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+              </div>
+            </div>
+
+            <button onclick="savePaymentsSettings()" class="w-full py-3.5 rounded-2xl bg-theme-primary text-white font-black text-sm shadow-theme transition-all">
+              <i class="fa-solid fa-floppy-disk ml-1"></i> حفظ إعدادات الدفع والشحن والتواصل
+            </button>
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-zinc-400 text-xs leading-relaxed space-y-1.5">
+              <p class="font-black text-zinc-200">إزاي بيشتغل الدفع؟</p>
+              <p>1. العميل يختار طريقة الدفع عند الطلب ويشوف بيانات التحويل.</p>
+              <p>2. يحوّل ويرفع صورة الإيصال من صفحة "مشترياتي".</p>
+              <p>3. أنت تراجع الإيصال من إدارة الطلبات وتضغط "قبول الدفع".</p>
+              <p>4. المنتجات الرقمية تتسلم تلقائياً للعميل برابط تحميل خاص ينتهي بعد 30 يوم.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB: DIGITAL FILES MANAGER ==================== -->
+      <div id="adminTab-files" class="admin-tab-content hidden">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-black">الملفات الرقمية</h3>
+              <p class="text-xs text-zinc-400">ارفع ملفات المنتجات هنا (حد أقصى 15 ميجا للملف)، ثم اربطها بالمنتج من نموذج تعديل المنتج. الملفات لا تُحمَّل إلا برابط خاص بعد الدفع.</p>
+            </div>
+            <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-theme-primary text-white text-xs font-black flex items-center justify-center gap-2 shrink-0">
+              <i class="fa-solid fa-cloud-arrow-up"></i> رفع ملف جديد
+              <input type="file" class="hidden" onchange="uploadAdminFile(event)" />
+            </label>
+          </div>
+          <div id="adminFilesList" class="space-y-2"></div>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -892,17 +1034,42 @@
         <div>
           <label class="block text-xs font-bold text-zinc-400 mb-1">حالة الطلب</label>
           <select id="editOrderStatus" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm font-bold text-white">
-            <option value="pending">قيد الانتظار</option>
-            <option value="accepted">مقبول / جاري التجهيز</option>
-            <option value="delivered">تم التوصيل</option>
+            <option value="pending_payment">بانتظار الدفع</option>
+            <option value="under_review">قيد مراجعة الدفع</option>
+            <option value="paid">تم قبول الدفع</option>
+            <option value="in_progress">قيد التنفيذ</option>
+            <option value="shipped">تم الشحن</option>
+            <option value="delivered">تم التسليم</option>
+            <option value="completed">مكتمل</option>
             <option value="rejected">مرفوض</option>
+            <option value="cancelled">ملغي</option>
           </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-400 mb-1">ملاحظة للعميل مع تغيير الحالة (تظهر في إشعاراته)</label>
+          <input type="text" id="editOrderNote" placeholder="اختياري" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-400 mb-1">رسالة التسليم (تظهر للعميل في صفحة مشترياته)</label>
+          <textarea id="editOrderDeliveryNote" rows="2" placeholder="اختياري: تفاصيل التسليم، أكواد، روابط..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></textarea>
         </div>
         <div class="flex gap-2.5 pt-2">
           <button type="button" onclick="closeEditOrderModal()" class="flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-sm">إلغاء</button>
           <button type="submit" class="flex-1 py-2.5 rounded-xl bg-theme-primary text-white font-black text-sm">حفظ التعديلات</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== PRODUCT FILES PICKER MODAL ==================== -->
+  <div id="filesPickerModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+    <div class="bg-zinc-900 border border-zinc-700 text-white rounded-3xl max-w-md w-full p-6 space-y-4 modal-pop">
+      <h3 class="text-lg font-black flex items-center gap-2"><i class="fa-solid fa-folder-open text-violet-400"></i> اختار ملفات التسليم</h3>
+      <div id="filesPickerList" class="space-y-2 max-h-80 overflow-y-auto"></div>
+      <div class="flex gap-2.5">
+        <button onclick="applyPickedFiles()" class="flex-1 py-2.5 rounded-xl bg-theme-primary text-white font-black text-sm">تم الاختيار</button>
+        <button onclick="closeFilesPicker()" class="flex-1 py-2.5 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-sm">إلغاء</button>
+      </div>
     </div>
   </div>
 
@@ -916,102 +1083,13 @@
       storeName: 'نوفا ستور',
       storeLogo: '',
       theme: 'red-black',
-      announcement: 'شحن مجاني وسريع لجميع الطلبات فوق 1500 جنيه • الدفع عند الاستلام متاح',
+      announcement: 'دفع آمن وسهل • تسليم فوري للمنتجات الرقمية • دعم مباشر',
       heroHeadline: 'أناقة الأبيض، قوة <span class="text-theme-primary">الأحمر</span>، وفخامة الأسود'
     };
 
-    const DEFAULT_PRODUCTS = [
-      {
-        id: 'prod-1',
-        name: 'سماعة رأس لاسلكية Pro Studio ANC',
-        price: 2450,
-        oldPrice: 3100,
-        category: 'إلكترونيات',
-        mainImage: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=900&q=80',
-          'https://images.unsplash.com/photo-1524678606370-a47ad25cb82a?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'استمتع بعزل ضوضاء نشط يصل إلى 45 ديسيبل مع صوت نقي فائق الوضوح. بطارية تدوم حتى 40 ساعة من التشغيل المتواصل، وسائد أذن فائقة النعومة وتصميم أسود مطفي مع لمسات معدنية فاخرة.'
-      },
-      {
-        id: 'prod-2',
-        name: 'ساعة ذكية رياضية Titan AMOLED',
-        price: 1890,
-        oldPrice: 2350,
-        category: 'ساعات',
-        mainImage: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=900&q=80',
-          'https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'شاشة AMOLED عالية السطوع مقاومة للخدش، مقاومة للماء بمعيار IP68، تتبع دقيق لنبضات القلب والأكسجين والأنشطة الرياضية مع إمكانية إجراء المكالمات عبر البلوتوث.'
-      },
-      {
-        id: 'prod-3',
-        name: 'حذاء رياضي عصري Redline Runner',
-        price: 1350,
-        oldPrice: 1700,
-        category: 'أزياء',
-        mainImage: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=900&q=80',
-          'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'تصميم جريء يجمع بين الخفة القصوى والراحة الفائقة طوال اليوم. نعل مرن ممتص للصدمات مع خامات شبكية تسمح بالتهوية المثالية.'
-      },
-      {
-        id: 'prod-4',
-        name: 'حقيبة ظهر احترافية للابتوب Urban Black',
-        price: 980,
-        oldPrice: 1250,
-        category: 'إكسسوارات',
-        mainImage: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1581605405669-fcdf81165afa?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'حقيبة مقاومة للماء والأمطار مزودة بمنفذ شحن USB خارجي وجيب مبطن لحماية اللابتوب حتى مقاس 16 بوصة، مثالية للعمل والسفر اليومي.'
-      },
-      {
-        id: 'prod-5',
-        name: 'كاميرا فورية كلاسيكية Noir Edition',
-        price: 3200,
-        oldPrice: 3750,
-        category: 'إلكترونيات',
-        mainImage: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'وثق أجمل لحظاتك واطبعها فوراً بجودة ألوان مذهلة. عدسة عالية الدقة مع فلاش ذكي تلقائي وتصميم كلاسيكي أنيق يخطف الأنظار.'
-      },
-      {
-        id: 'prod-6',
-        name: 'نظارة شمسية مستقطبة Carbon Matte',
-        price: 750,
-        oldPrice: 990,
-        category: 'إكسسوارات',
-        mainImage: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'عدسات مستقطبة لحماية كاملة من الأشعة فوق البنفسجية UV400 مع إطار خفيف الوزن مصنوع من ألياف الكربون المتينة.'
-      }
-    ];
+    const DEFAULT_PRODUCTS = [];
 
-    const DEFAULT_ORDERS = [
-      {
-        id: 'ORD-1042',
-        customerName: 'كريم عبد العزيز',
-        phone: '01012345678',
-        address: 'القاهرة - مدينة نصر - شارع عباس العقاد',
-        items: [
-          { productId: 'prod-1', name: 'سماعة رأس لاسلكية Pro Studio ANC', price: 2450, qty: 1 }
-        ],
-        total: 2450,
-        status: 'pending',
-        createdAt: '2026-11-27 10:30 ص'
-      }
-    ];
+    const DEFAULT_ORDERS = [];
 
     // ==================== APPLICATION STATE ====================
     // Shared data comes from the server database (same for every visitor)
@@ -1030,6 +1108,8 @@
     let searchQuery = '';
     let sortBy = 'featured';
     let tempExtraImages = []; // Holds extra images while adding/editing product in Admin
+    let tempProductFiles = []; // Digital delivery files for the product being edited
+    let adminFilesCache = [];
 
     // ==================== INITIALIZATION ====================
     window.addEventListener('DOMContentLoaded', () => {
@@ -1921,13 +2001,16 @@
 
       if (tabName === 'orders') renderAdminOrders();
       if (tabName === 'products') renderAdminProducts();
+      if (tabName === 'payments') loadPaymentsForm();
+      if (tabName === 'files') loadAdminFiles();
     }
 
     function updateAdminStats() {
+      const salesStatuses = ['paid', 'in_progress', 'shipped', 'delivered', 'completed', 'accepted'];
       const acceptedSales = orders
-        .filter(o => o.status === 'accepted' || o.status === 'delivered')
+        .filter(o => salesStatuses.includes(o.status))
         .reduce((sum, o) => sum + o.total, 0);
-      const pendingCount = orders.filter(o => o.status === 'pending').length;
+      const pendingCount = orders.filter(o => ['pending_payment', 'under_review', 'pending'].includes(o.status)).length;
 
       document.getElementById('statTotalSales').textContent = `${acceptedSales.toLocaleString()} ج.م`;
       document.getElementById('statTotalOrders').textContent = orders.length;
@@ -2006,44 +2089,39 @@
       const category = document.getElementById('prodCategory').value.trim();
       const mainImage = document.getElementById('prodMainImage').value.trim();
       const description = document.getElementById('prodDescription').value.trim();
+      const type = document.getElementById('prodType').value || 'physical';
+      const secretLink = document.getElementById('prodSecretLink').value.trim();
 
       if (!mainImage) {
         showToast('ارفع صورة المنتج من جهازك أو ضع رابطها في الخانة', 'error');
         document.getElementById('prodMainImage').focus();
         return;
       }
+      if (type === 'digital' && !tempProductFiles.length && !secretLink) {
+        if (!confirm('منتج رقمي بدون ملفات أو رابط سري: العميل لن يستلم شيئاً بعد الدفع. متابعة؟')) return;
+      }
 
       const featured = document.getElementById('prodFeatured').checked;
+      const extra = { type, files: [...tempProductFiles], secretLink };
 
       if (editId) {
         const idx = products.findIndex(p => p.id === editId);
         if (idx !== -1) {
           products[idx] = {
             ...products[idx],
-            name,
-            price,
-            oldPrice,
-            category,
-            mainImage,
+            name, price, oldPrice, category, mainImage,
             extraImages: [...tempExtraImages],
-            description,
-            featured
+            description, featured, ...extra
           };
           showToast('تم تعديل بيانات وصور المنتج بنجاح');
         }
       } else {
-        const newProduct = {
+        products.unshift({
           id: 'prod-' + Date.now(),
-          name,
-          price,
-          oldPrice,
-          category,
-          mainImage,
+          name, price, oldPrice, category, mainImage,
           extraImages: [...tempExtraImages],
-          description,
-          featured
-        };
-        products.unshift(newProduct);
+          description, featured, ...extra
+        });
         showToast('تمت إضافة المنتج الجديد إلى المتجر بنجاح');
       }
 
@@ -2067,6 +2145,11 @@
       document.getElementById('prodMainImage').value = p.mainImage;
       document.getElementById('prodDescription').value = p.description;
       document.getElementById('prodFeatured').checked = !!p.featured;
+      document.getElementById('prodType').value = p.type || 'physical';
+      document.getElementById('prodSecretLink').value = p.secretLink || '';
+      tempProductFiles = p.files ? [...p.files] : [];
+      toggleProductTypeFields();
+      renderProdFilesList();
 
       previewMainImage(p.mainImage);
       tempExtraImages = p.extraImages ? [...p.extraImages] : [];
@@ -2085,6 +2168,10 @@
       document.getElementById('mainImagePreview').classList.add('hidden');
       tempExtraImages = [];
       renderExtraImagesPreview();
+      tempProductFiles = [];
+      renderProdFilesList();
+      document.getElementById('prodSecretLink').value = '';
+      toggleProductTypeFields();
 
       document.getElementById('productFormTitle').innerHTML = `<i class="fa-solid fa-plus-circle text-theme-primary"></i> <span>إضافة منتج جديد</span>`;
       document.getElementById('productSubmitBtnText').textContent = 'حفظ ونشر المنتج في المتجر';
@@ -2131,6 +2218,8 @@
                 <span class="text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-zinc-300 font-bold">${p.category}</span>
                 ${p.extraImages && p.extraImages.length ? `<span class="text-[11px] text-theme-primary font-bold">+${p.extraImages.length} صور تفاصيل</span>` : ''}
                 ${p.featured ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-black">مميز ★</span>` : ''}
+                <span class="text-[11px] px-2 py-0.5 rounded-md font-black ${p.type === 'digital' ? 'bg-violet-500/20 text-violet-400' : p.type === 'service' ? 'bg-sky-500/20 text-sky-400' : 'bg-zinc-500/20 text-zinc-400'}">${p.type === 'digital' ? 'رقمي' : p.type === 'service' ? 'خدمة' : 'مادي'}</span>
+                ${p.type === 'digital' ? `<span class="text-[11px] font-bold ${((p.files || []).length || p.secretLink) ? 'text-emerald-400' : 'text-rose-400'}">${(p.files || []).length} ملفات${p.secretLink ? ' + رابط' : ''}${((p.files || []).length || p.secretLink) ? '' : ' — بدون تسليم!'}</span>` : ''}
               </div>
               <h4 class="font-bold text-sm text-white mt-1">${p.name}</h4>
               <div class="text-xs font-black text-theme-primary mt-0.5">${p.price.toLocaleString()} ج.م</div>
@@ -2159,36 +2248,74 @@
 
     // ==================== ADMIN ORDERS MANAGEMENT (ACCEPT / EDIT / REJECT / DELETE) ====================
     function getStatusBadge(status) {
-      switch (status) {
-        case 'accepted':
-          return `<span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-black">مقبول / جاري التجهيز</span>`;
-        case 'delivered':
-          return `<span class="px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-xs font-black">تم التوصيل</span>`;
-        case 'rejected':
-          return `<span class="px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-black">مرفوض</span>`;
-        default:
-          return `<span class="px-3 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-xs font-black">قيد الانتظار</span>`;
-      }
+      const map = {
+        pending_payment: ['bg-amber-500/15 text-amber-400 border-amber-500/30', 'بانتظار الدفع'],
+        under_review: ['bg-blue-500/15 text-blue-400 border-blue-500/30', 'قيد مراجعة الدفع'],
+        paid: ['bg-emerald-500/15 text-emerald-400 border-emerald-500/30', 'تم قبول الدفع'],
+        in_progress: ['bg-indigo-500/15 text-indigo-400 border-indigo-500/30', 'قيد التنفيذ'],
+        shipped: ['bg-cyan-500/15 text-cyan-400 border-cyan-500/30', 'تم الشحن'],
+        delivered: ['bg-teal-500/15 text-teal-400 border-teal-500/30', 'تم التسليم'],
+        completed: ['bg-emerald-500/15 text-emerald-400 border-emerald-500/30', 'مكتمل'],
+        rejected: ['bg-rose-500/15 text-rose-400 border-rose-500/30', 'مرفوض'],
+        cancelled: ['bg-zinc-500/15 text-zinc-400 border-zinc-500/30', 'ملغي'],
+        pending: ['bg-amber-500/15 text-amber-400 border-amber-500/30', 'قيد الانتظار'],
+        accepted: ['bg-emerald-500/15 text-emerald-400 border-emerald-500/30', 'مقبول'],
+      };
+      const [cls, label] = map[status] || ['bg-zinc-500/15 text-zinc-400 border-zinc-500/30', status || '—'];
+      return `<span class="px-3 py-1 rounded-full ${cls} border text-xs font-black">${label}</span>`;
     }
 
     function renderAdminOrders() {
       const filter = document.getElementById('adminOrderFilter').value;
       const sq = ((document.getElementById('adminOrderSearch') || {}).value || '').trim().toLowerCase();
       const filtered = (filter === 'all' ? orders : orders.filter(o => o.status === filter))
-        .filter(o => !sq || [o.id, o.customerName, o.phone, o.email].some(v => String(v || '').toLowerCase().includes(sq)));
+        .filter(o => !sq || [o.id, o.customerName, o.phone, o.email, (o.items || []).map(i => i.name).join(' ')].some(v => String(v || '').toLowerCase().includes(sq)));
       const container = document.getElementById('adminOrdersList');
+      const METHOD_NAMES = { vodafone: 'فودافون كاش', instapay: 'انستاباي', crypto: 'كريبتو' };
+      const TYPE_BADGE = { digital: '<span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-400 font-black">رقمي</span>', service: '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 font-black">خدمة</span>', physical: '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-500/20 text-zinc-400 font-black">مادي</span>' };
 
       if (filtered.length === 0) {
         container.innerHTML = `<div class="text-center py-12 text-zinc-400 text-sm bg-zinc-950 rounded-2xl border border-zinc-800">لا توجد طلبات في هذا التصنيف حالياً</div>`;
         return;
       }
 
-      container.innerHTML = filtered.map(order => `
+      container.innerHTML = filtered.map(order => {
+        const receipt = order.receipt || {};
+        const brief = order.brief || {};
+        const hasService = (order.items || []).some(i => i.type === 'service');
+        const actions = [];
+        if (order.status === 'under_review') {
+          actions.push(`<button onclick="changeOrderStatus('${order.id}', 'paid')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-circle-check"></i><span>قبول الدفع وتسليم</span></button>`);
+          actions.push(`<button onclick="rejectPayment('${order.id}')" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-rose-900 text-rose-400 text-xs font-bold flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-ban"></i><span>رفض الإيصال</span></button>`);
+        }
+        if (order.status === 'pending_payment') {
+          actions.push(`<button onclick="changeOrderStatus('${order.id}', 'paid')" class="px-3.5 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors" title="تأكيد الدفع يدوياً بدون إيصال"><i class="fa-solid fa-check"></i><span>تأكيد الدفع يدوياً</span></button>`);
+        }
+        if (order.status === 'paid') {
+          actions.push(`<button onclick="changeOrderStatus('${order.id}', 'in_progress')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-gears"></i><span>بدء التنفيذ</span></button>`);
+        }
+        if (order.status === 'in_progress') {
+          actions.push(`<button onclick="changeOrderStatus('${order.id}', hasPhysicalItem('${order.id}') ? 'shipped' : 'delivered')" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-truck-ramp-box"></i><span>${hasPhysicalItem(order.id) ? 'تم الشحن' : 'تم التسليم'}</span></button>`);
+        }
+        if (order.status === 'shipped') {
+          actions.push(`<button onclick="changeOrderStatus('${order.id}', 'delivered')" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-box-open"></i><span>تم الاستلام</span></button>`);
+        }
+        if (['paid', 'in_progress', 'shipped', 'delivered'].includes(order.status) && order.status !== 'completed') {
+          actions.push(`<button onclick="changeOrderStatus('${order.id}', 'completed')" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-emerald-700 text-emerald-400 text-xs font-bold flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-flag-checkered"></i><span>إغلاق الطلب</span></button>`);
+        }
+        if (hasService && ['paid', 'in_progress'].includes(order.status)) {
+          actions.push(`<label class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"><i class="fa-solid fa-cloud-arrow-up"></i><span>رفع ملف التسليم</span><input type="file" class="hidden" onchange="deliverOrderFile('${order.id}', this)" /></label>`);
+        }
+        actions.push(`<button onclick="openEditOrderModal('${order.id}')" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-pen-to-square"></i><span>تعديل</span></button>`);
+        actions.push(`<button onclick="deleteOrder('${order.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-trash"></i><span>حذف</span></button>`);
+
+        return `
         <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-800">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 flex-wrap">
               <span class="font-black text-base text-theme-primary">${order.id}</span>
-              <span class="text-xs text-zinc-400">${esc(order.createdAt)}</span>
+              <span class="text-xs text-zinc-400">${esc(order.createdAt || '')}</span>
+              ${(order.downloads || []).length ? `<span class="text-[11px] text-emerald-400 font-bold"><i class="fa-solid fa-link"></i> ${(order.downloads || []).length} روابط تحميل صادرة</span>` : ''}
             </div>
             ${getStatusBadge(order.status)}
           </div>
@@ -2197,17 +2324,20 @@
             <div class="space-y-1 text-zinc-300">
               <div><span class="text-zinc-500 font-bold">العميل:</span> <strong class="text-white">${esc(order.customerName)}</strong></div>
               <div><span class="text-zinc-500 font-bold">الهاتف:</span> <span dir="ltr">${esc(order.phone)}</span></div>
-              <div><span class="text-zinc-500 font-bold">العنوان:</span> ${esc(order.address)}</div>
+              ${order.email ? `<div><span class="text-zinc-500 font-bold">البريد:</span> <span dir="ltr">${esc(order.email)}</span></div>` : ''}
+              ${order.address ? `<div><span class="text-zinc-500 font-bold">العنوان:</span> ${esc(order.governorate ? order.governorate + ' - ' : '')}${esc(order.address)}</div>` : ''}
+              <div><span class="text-zinc-500 font-bold">طريقة الدفع:</span> <span class="text-white font-bold">${METHOD_NAMES[order.paymentMethod] || esc(order.paymentMethod || '—')}</span></div>
             </div>
 
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-1.5">
               <div class="text-xs font-bold text-zinc-400">المنتجات المطلوبة:</div>
               ${order.items.map(i => `
-                <div class="flex justify-between text-xs">
-                  <span>${esc(i.name)} × <strong>${i.qty}</strong></span>
-                  <span class="font-bold text-zinc-300">${(i.price * i.qty).toLocaleString()} ج.م</span>
+                <div class="flex justify-between items-center text-xs gap-2">
+                  <span class="flex items-center gap-1.5">${TYPE_BADGE[i.type] || TYPE_BADGE.physical} ${esc(i.name)} × <strong>${i.qty}</strong></span>
+                  <span class="font-bold text-zinc-300 shrink-0">${(i.price * i.qty).toLocaleString()} ج.م</span>
                 </div>
               `).join('')}
+              ${order.shipping ? `<div class="flex justify-between text-xs text-zinc-400"><span>الشحن</span><span>${order.shipping.toLocaleString()} ج.م</span></div>` : ''}
               <div class="pt-2 border-t border-zinc-800 flex justify-between font-black text-sm text-theme-primary">
                 <span>الإجمالي:</span>
                 <span>${order.total.toLocaleString()} ج.م</span>
@@ -2215,51 +2345,73 @@
             </div>
           </div>
 
-          <!-- Admin Order Action Buttons -->
+          ${receipt.fileId ? `
+          <div class="bg-blue-500/10 border border-blue-500/30 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="text-blue-300 font-bold space-y-0.5">
+              <div><i class="fa-solid fa-receipt ml-1"></i>إيصال مرفوع ${receipt.sender ? '— من: <span dir="ltr">' + esc(receipt.sender) + '</span>' : ''}</div>
+              ${receipt.txn ? `<div>رقم العملية: <span dir="ltr" class="select-all">${esc(receipt.txn)}</span></div>` : ''}
+            </div>
+            <a href="${API_BASE}/api/orders/${order.id}/file/${receipt.fileId}" target="_blank" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-black">عرض الإيصال</a>
+          </div>` : ''}
+
+          ${order.serviceNotes ? `<div class="bg-sky-500/10 border border-sky-500/30 rounded-xl p-3 text-xs text-sky-200"><span class="font-black">تفاصيل الخدمة المطلوبة:</span> <span class="whitespace-pre-line">${esc(order.serviceNotes)}</span></div>` : ''}
+          ${brief.fileId ? `<div class="text-xs"><a href="${API_BASE}/api/orders/${order.id}/file/${brief.fileId}" target="_blank" class="text-sky-400 font-bold underline"><i class="fa-solid fa-paperclip"></i> ملف العميل التوضيحي: ${esc(brief.name || 'brief')}</a></div>` : ''}
+          ${(order.deliveryFiles || []).length ? `<div class="text-xs text-violet-300 font-bold space-y-1">${order.deliveryFiles.map(f => `<div><i class="fa-solid fa-gift ml-1"></i>ملف تسليم مرفوع: ${esc(f.name)}</div>`).join('')}</div>` : ''}
+          ${(order.history || []).length ? `<details class="text-[11px] text-zinc-500"><summary class="cursor-pointer font-bold">سجل الحالات (${order.history.length})</summary><div class="mt-1 space-y-0.5">${order.history.map(h => `<div>• ${getStatusBadge(h.status)} ${h.note ? '— ' + esc(h.note) : ''}</div>`).join('')}</div></details>` : ''}
+
           <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
-            ${order.status !== 'accepted' ? `
-              <button onclick="changeOrderStatus('${order.id}', 'accepted')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors">
-                <i class="fa-solid fa-check"></i>
-                <span>قبول الطلب</span>
-              </button>
-            ` : ''}
-
-            ${order.status === 'accepted' ? `
-              <button onclick="changeOrderStatus('${order.id}', 'delivered')" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black flex items-center gap-1.5 transition-colors">
-                <i class="fa-solid fa-truck-ramp-box"></i>
-                <span>تأكيد التوصيل</span>
-              </button>
-            ` : ''}
-
-            <button onclick="openEditOrderModal('${order.id}')" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
-              <i class="fa-solid fa-pen-to-square"></i>
-              <span>تعديل الطلب</span>
-            </button>
-
-            ${order.status !== 'rejected' ? `
-              <button onclick="changeOrderStatus('${order.id}', 'rejected')" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-rose-900 text-rose-400 text-xs font-bold flex items-center gap-1.5 transition-colors">
-                <i class="fa-solid fa-ban"></i>
-                <span>رفض</span>
-              </button>
-            ` : ''}
-
-            <button onclick="deleteOrder('${order.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
-              <i class="fa-solid fa-trash"></i>
-              <span>حذف</span>
-            </button>
+            ${actions.join('')}
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
 
-    function changeOrderStatus(orderId, newStatus) {
+    function hasPhysicalItem(orderId) {
+      const o = orders.find(x => x.id === orderId);
+      return !!(o && (o.items || []).some(i => i.type === 'physical'));
+    }
+
+    function rejectPayment(orderId) {
+      const note = prompt('سبب رفض الإيصال؟ (يظهر للعميل)');
+      if (note === null) return;
+      changeOrderStatus(orderId, 'rejected', note || 'الإيصال غير واضح أو المبلغ غير صحيح');
+    }
+
+    async function deliverOrderFile(orderId, input) {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      if (file.size > 15 * 1024 * 1024) { showToast('الملف أكبر من 15 ميجا', 'error'); return; }
+      showToast('جاري رفع ملف التسليم...', 'info');
+      const rd = new FileReader();
+      rd.onload = async () => {
+        try {
+          await adminFetch('/api/orders/' + encodeURIComponent(orderId) + '/deliver-file', { method: 'POST', body: { name: file.name, file: rd.result } });
+          showToast('تم رفع ملف التسليم للعميل');
+          refreshOrders();
+        } catch (e) { showToast('تعذر رفع الملف', 'error'); }
+      };
+      rd.onerror = () => showToast('تعذر قراءة الملف', 'error');
+      rd.readAsDataURL(file);
+    }
+
+    function changeOrderStatus(orderId, newStatus, note) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
-      order.status = newStatus;
-      saveOrderRemote(order);
-      renderAdminOrders();
-      updateAdminStats();
-      showToast(`تم تحديث حالة الطلب ${orderId}`);
+      adminFetch('/api/orders/' + encodeURIComponent(orderId), { method: 'PUT', body: { status: newStatus, note: note || '' } })
+        .then(d => {
+          if (d && d.order) {
+            order.status = d.order.status;
+            order.history = d.order.history;
+            order.downloads = d.order.downloads;
+          } else {
+            order.status = newStatus;
+          }
+          renderAdminOrders();
+          updateAdminStats();
+          showToast(`تم تحديث حالة الطلب ${orderId}`);
+        })
+        .catch(() => showToast('تعذر حفظ الطلب على السيرفر', 'error'));
     }
 
     function deleteOrder(orderId) {
@@ -2279,6 +2431,8 @@
       document.getElementById('editOrderPhone').value = order.phone;
       document.getElementById('editOrderAddress').value = order.address;
       document.getElementById('editOrderStatus').value = order.status;
+      document.getElementById('editOrderNote').value = '';
+      document.getElementById('editOrderDeliveryNote').value = order.deliveryNote || '';
 
       const modal = document.getElementById('editOrderModal');
       modal.classList.remove('hidden');
@@ -2300,13 +2454,25 @@
       order.customerName = document.getElementById('editOrderCustomer').value.trim();
       order.phone = document.getElementById('editOrderPhone').value.trim();
       order.address = document.getElementById('editOrderAddress').value.trim();
-      order.status = document.getElementById('editOrderStatus').value;
+      const newStatus = document.getElementById('editOrderStatus').value;
+      const note = document.getElementById('editOrderNote').value.trim();
+      order.deliveryNote = document.getElementById('editOrderDeliveryNote').value.trim();
 
-      saveOrderRemote(order);
-      closeEditOrderModal();
-      renderAdminOrders();
-      updateAdminStats();
-      showToast(`تم تعديل بيانات الطلب ${orderId} بنجاح`);
+      adminFetch('/api/orders/' + encodeURIComponent(orderId), { method: 'PUT', body: { customerName: order.customerName, phone: order.phone, address: order.address, status: newStatus, note, deliveryNote: order.deliveryNote } })
+        .then(d => {
+          if (d && d.order) {
+            order.status = d.order.status;
+            order.history = d.order.history;
+            order.downloads = d.order.downloads;
+          } else {
+            order.status = newStatus;
+          }
+          closeEditOrderModal();
+          renderAdminOrders();
+          updateAdminStats();
+          showToast(`تم تعديل بيانات الطلب ${orderId} بنجاح`);
+        })
+        .catch(() => showToast('تعذر حفظ الطلب على السيرفر', 'error'));
     }
 
     function resetDemoData() {
@@ -2339,6 +2505,142 @@
         if (!editing) renderAdminOrders();
       } catch (e) {}
     }
+    // ==================== PRODUCT TYPE & DIGITAL DELIVERY FIELDS ====================
+    function toggleProductTypeFields() {
+      const t = document.getElementById('prodType').value;
+      document.getElementById('digitalFields').classList.toggle('hidden', t !== 'digital');
+      document.getElementById('serviceFields').classList.toggle('hidden', t !== 'service');
+      if (t === 'digital') renderProdFilesList();
+    }
+    function renderProdFilesList() {
+      const box = document.getElementById('prodFilesList');
+      if (!box) return;
+      if (!tempProductFiles.length) {
+        box.innerHTML = '<p class="text-[11px] text-zinc-500 font-bold">لا توجد ملفات مرتبطة بعد.</p>';
+        return;
+      }
+      box.innerHTML = tempProductFiles.map((f, i) => `
+        <div class="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs">
+          <span class="font-bold text-zinc-200 truncate"><i class="fa-solid fa-file ml-1.5 text-violet-400"></i>${esc(f.name)}</span>
+          <button type="button" onclick="tempProductFiles.splice(${i},1); renderProdFilesList();" class="text-rose-400 hover:text-rose-300 px-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>`).join('');
+    }
+    async function pickProductFiles() {
+      try {
+        const d = await adminFetch('/api/files');
+        adminFilesCache = d.files || [];
+      } catch (e) { showToast('تعذر تحميل الملفات', 'error'); return; }
+      const list = document.getElementById('filesPickerList');
+      if (!adminFilesCache.length) {
+        list.innerHTML = '<p class="text-xs text-zinc-500 font-bold text-center py-6">لا توجد ملفات مرفوعة. ارفع ملفات من تبويب "الملفات الرقمية" أولاً.</p>';
+      } else {
+        list.innerHTML = adminFilesCache.map(f => `
+          <label class="flex items-center gap-3 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 cursor-pointer hover:border-violet-500 transition-colors">
+            <input type="checkbox" class="pickFileCb w-4 h-4 accent-violet-600" value="${f.id}" data-name="${esc(f.name)}" ${tempProductFiles.some(x => x.fileId === f.id) ? 'checked' : ''} />
+            <span class="flex-1 text-xs font-bold text-zinc-200 truncate">${esc(f.name)}</span>
+            <span class="text-[10px] text-zinc-500 font-bold shrink-0">${fmtSize(f.size)}</span>
+          </label>`).join('');
+      }
+      const m = document.getElementById('filesPickerModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeFilesPicker() {
+      const m = document.getElementById('filesPickerModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function applyPickedFiles() {
+      const picked = [...document.querySelectorAll('.pickFileCb:checked')].map(cb => ({ fileId: cb.value, name: cb.getAttribute('data-name') }));
+      tempProductFiles = picked;
+      renderProdFilesList();
+      closeFilesPicker();
+    }
+
+    // ==================== DIGITAL FILES MANAGER ====================
+    function fmtSize(bytes) {
+      bytes = Number(bytes) || 0;
+      if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' ميجا';
+      if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' كيلو';
+      return bytes + ' بايت';
+    }
+    async function loadAdminFiles() {
+      const box = document.getElementById('adminFilesList');
+      box.innerHTML = '<p class="text-xs text-zinc-500 font-bold">جاري التحميل...</p>';
+      try {
+        const d = await adminFetch('/api/files');
+        adminFilesCache = d.files || [];
+        if (!adminFilesCache.length) {
+          box.innerHTML = '<div class="text-center py-10 text-zinc-400 text-sm bg-zinc-950 rounded-2xl border border-zinc-800">لا توجد ملفات مرفوعة بعد.</div>';
+          return;
+        }
+        box.innerHTML = adminFilesCache.map(f => `
+          <div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 gap-2">
+            <span class="text-xs font-bold text-zinc-200 truncate flex items-center gap-2"><i class="fa-solid fa-file text-violet-400"></i>${esc(f.name)}</span>
+            <span class="flex items-center gap-2 shrink-0">
+              <span class="text-[10px] text-zinc-500 font-bold">${fmtSize(f.size)}</span>
+              <a href="${API_BASE}/api/files/${f.id}/raw" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-300">تحميل</a>
+              <button onclick="deleteAdminFile('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white text-[11px] font-bold transition-colors">حذف</button>
+            </span>
+          </div>`).join('');
+      } catch (e) {
+        box.innerHTML = '<p class="text-xs text-rose-400 font-bold">تعذر تحميل الملفات.</p>';
+      }
+    }
+    async function uploadAdminFile(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (file.size > 15 * 1024 * 1024) { showToast('الملف أكبر من 15 ميجا', 'error'); return; }
+      showToast('جاري رفع الملف...', 'info');
+      const rd = new FileReader();
+      rd.onload = async () => {
+        try {
+          await adminFetch('/api/files', { method: 'POST', body: { name: file.name, file: rd.result } });
+          showToast('تم رفع الملف بنجاح');
+          loadAdminFiles();
+        } catch (e) { showToast('تعذر رفع الملف', 'error'); }
+      };
+      rd.onerror = () => showToast('تعذر قراءة الملف', 'error');
+      rd.readAsDataURL(file);
+    }
+    async function deleteAdminFile(fid) {
+      if (!confirm('حذف الملف نهائياً؟ سيتم إزالته من أي منتج مرتبط به.')) return;
+      try {
+        await adminFetch('/api/files/' + encodeURIComponent(fid), { method: 'DELETE' });
+        showToast('تم حذف الملف');
+        loadAdminFiles();
+      } catch (e) { showToast('تعذر حذف الملف', 'error'); }
+    }
+
+    // ==================== PAYMENTS / SHIPPING / CONTACT SETTINGS ====================
+    function loadPaymentsForm() {
+      const pm = settings.payments || {};
+      const v = pm.vodafone || {}, ip = pm.instapay || {}, cr = pm.crypto || {};
+      document.getElementById('payVodafoneOn').checked = !!v.enabled;
+      document.getElementById('payVodafoneNumber').value = v.number || '';
+      document.getElementById('payVodafoneInst').value = v.inst || '';
+      document.getElementById('payInstapayOn').checked = !!ip.enabled;
+      document.getElementById('payInstapayAddr').value = ip.addr || '';
+      document.getElementById('payInstapayInst').value = ip.inst || '';
+      document.getElementById('payCryptoOn').checked = !!cr.enabled;
+      document.getElementById('payCryptoWallets').value = cr.wallets || '';
+      document.getElementById('payCryptoInst').value = cr.inst || '';
+      const sh = settings.shipping || {};
+      document.getElementById('shipEnabled').checked = sh.enabled !== false;
+      document.getElementById('shipFlat').value = sh.flat || 0;
+      document.getElementById('settingWhatsapp').value = settings.whatsapp || '';
+    }
+    function savePaymentsSettings() {
+      settings.payments = {
+        vodafone: { enabled: document.getElementById('payVodafoneOn').checked, number: document.getElementById('payVodafoneNumber').value.trim(), inst: document.getElementById('payVodafoneInst').value.trim() },
+        instapay: { enabled: document.getElementById('payInstapayOn').checked, addr: document.getElementById('payInstapayAddr').value.trim(), inst: document.getElementById('payInstapayInst').value.trim() },
+        crypto: { enabled: document.getElementById('payCryptoOn').checked, wallets: document.getElementById('payCryptoWallets').value.trim(), inst: document.getElementById('payCryptoInst').value.trim() }
+      };
+      settings.shipping = { enabled: document.getElementById('shipEnabled').checked, flat: parseInt(document.getElementById('shipFlat').value) || 0 };
+      settings.whatsapp = document.getElementById('settingWhatsapp').value.trim();
+      persistAll();
+      showToast('تم حفظ إعدادات الدفع والشحن والتواصل');
+    }
+
     setInterval(() => { if (!document.hidden) refreshOrders(); }, 20000);
     window.addEventListener('DOMContentLoaded', () => { openAdminDashboard(); });
     async function adminLogout() {

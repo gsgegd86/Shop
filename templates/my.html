@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مشترياتي وطلباتي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    * { font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #f4f4f5; }
+    .card { background: #fff; border: 1px solid #e4e4e7; border-radius: 1.5rem; }
+    .st-pending_payment { background:#fef3c7; color:#92400e; }
+    .st-under_review { background:#dbeafe; color:#1e40af; }
+    .st-paid { background:#d1fae5; color:#065f46; }
+    .st-in_progress { background:#e0e7ff; color:#3730a3; }
+    .st-shipped { background:#cffafe; color:#155e75; }
+    .st-delivered { background:#d1fae5; color:#065f46; }
+    .st-completed { background:#d1fae5; color:#065f46; }
+    .st-rejected { background:#fee2e2; color:#991b1b; }
+    .st-cancelled { background:#e4e4e7; color:#3f3f46; }
+    .st-pending { background:#fef3c7; color:#92400e; }
+    .st-accepted { background:#d1fae5; color:#065f46; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <script>window.__BOOT__ = {{ boot | safe }};</script>
+
+  <nav class="sticky top-0 z-40 bg-zinc-950/95 backdrop-blur text-white">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5 font-black">
+        <span class="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center overflow-hidden" id="navLogo"><i class="fa-solid fa-bolt"></i></span>
+        <span id="navName">المتجر</span>
+      </a>
+      <a href="/" class="text-xs font-bold bg-white/10 hover:bg-white/20 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+        <i class="fa-solid fa-store"></i> المتجر
+      </a>
+    </div>
+  </nav>
+
+  <main class="max-w-3xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Notifications -->
+    <section id="notifsWrap" class="hidden space-y-2.5">
+      <h2 class="font-black text-zinc-950 flex items-center gap-2"><i class="fa-solid fa-bell text-amber-500"></i> الإشعارات</h2>
+      <div id="notifsList" class="space-y-2"></div>
+    </section>
+
+    <h1 class="text-xl font-black text-zinc-950 flex items-center gap-2"><i class="fa-solid fa-bag-shopping text-rose-600"></i> مشترياتي وطلباتي</h1>
+    <div id="ordersList" class="space-y-4">
+      <div class="card p-10 text-center text-zinc-400 text-sm font-bold">جاري التحميل...</div>
+    </div>
+  </main>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-[70] hidden bg-zinc-950 text-white px-4 py-3 rounded-2xl shadow-2xl text-sm font-bold"></div>
+
+  <script>
+    const BOOT = window.__BOOT__ || {};
+    const settings = BOOT.settings || {};
+    if (settings.storeName) {
+      document.getElementById('navName').textContent = settings.storeName;
+      document.title = 'مشترياتي | ' + settings.storeName;
+    }
+    if (settings.storeLogo) {
+      document.getElementById('navLogo').innerHTML = '<img src="' + settings.storeLogo + '" class="w-full h-full object-cover" />';
+    }
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    const METHOD_NAMES = { vodafone: 'فودافون كاش', instapay: 'انستاباي', crypto: 'كريبتو' };
+
+    let METHODS = {};
+    let ORDERS = [];
+
+    async function load() {
+      const r = await fetch('/api/my', { cache: 'no-store', credentials: 'same-origin' });
+      if (r.status === 401) { location.href = '/login?next=/my'; return; }
+      const d = await r.json();
+      ORDERS = d.orders || []; METHODS = d.methods || {};
+      renderNotifs(d.notifs || []);
+      renderOrders();
+      fetch('/api/notifs/read', { method: 'POST', credentials: 'same-origin' });
+    }
+
+    function renderNotifs(notifs) {
+      const wrap = document.getElementById('notifsWrap');
+      const unread = notifs.filter(n => !n.read);
+      if (!unread.length) { wrap.classList.add('hidden'); return; }
+      wrap.classList.remove('hidden');
+      document.getElementById('notifsList').innerHTML = unread.map(n => `
+        <div class="card p-3.5 flex items-start gap-3 border-r-4" style="border-right-color:#f59e0b">
+          <i class="fa-solid fa-circle-info text-amber-500 mt-1"></i>
+          <div class="flex-1">
+            <div class="font-black text-sm text-zinc-900">${esc(n.title)}</div>
+            ${n.body ? `<div class="text-xs text-zinc-500 mt-0.5">${esc(n.body)}</div>` : ''}
+          </div>
+        </div>`).join('');
+    }
+
+    function typeBadge(t) {
+      return t === 'digital' ? '<span class="text-[10px] font-black bg-violet-100 text-violet-700 px-2 py-0.5 rounded-lg">رقمي</span>'
+           : t === 'service' ? '<span class="text-[10px] font-black bg-sky-100 text-sky-700 px-2 py-0.5 rounded-lg">خدمة</span>'
+           : '<span class="text-[10px] font-black bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-lg">مادي</span>';
+    }
+
+    function renderOrders() {
+      const el = document.getElementById('ordersList');
+      if (!ORDERS.length) {
+        el.innerHTML = `<div class="card p-12 text-center space-y-3">
+          <div class="text-4xl">🛍️</div>
+          <p class="font-black text-zinc-700">لا توجد طلبات بعد</p>
+          <a href="/" class="inline-block bg-zinc-950 text-white text-sm font-black px-6 py-2.5 rounded-2xl">تصفح المتجر</a>
+        </div>`;
+        return;
+      }
+      el.innerHTML = ORDERS.map(o => {
+        const canPay = o.status === 'pending_payment';
+        const canReceipt = ['pending_payment', 'rejected'].includes(o.status);
+        const m = METHODS[o.paymentMethod];
+        return `
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <span class="font-black text-zinc-950">${o.id}</span>
+              <span class="text-[11px] text-zinc-400 font-bold mr-2">${esc(o.createdAt || '')}</span>
+            </div>
+            <span class="text-[11px] font-black px-3 py-1.5 rounded-xl st-${o.status}">${esc(o.statusLabel)}</span>
+          </div>
+
+          <div class="space-y-1.5">
+            ${o.items.map(it => `
+              <div class="flex items-center justify-between text-sm bg-zinc-50 rounded-xl px-3 py-2">
+                <span class="font-bold text-zinc-800 flex items-center gap-2">${esc(it.name)} ${typeBadge(it.type)} <span class="text-zinc-400 text-xs">×${it.qty}</span></span>
+                <span class="font-black text-zinc-950">${(it.price * it.qty).toLocaleString()} ج.م</span>
+              </div>`).join('')}
+            ${o.shipping ? `<div class="flex justify-between text-xs text-zinc-500 px-3"><span>الشحن</span><span class="font-black">${o.shipping.toLocaleString()} ج.م</span></div>` : ''}
+            <div class="flex justify-between font-black text-zinc-950 px-3 pt-1"><span>الإجمالي</span><span class="text-rose-600">${o.total.toLocaleString()} ج.م</span></div>
+          </div>
+
+          <div class="text-xs font-bold text-zinc-500">طريقة الدفع: <span class="text-zinc-800">${METHOD_NAMES[o.paymentMethod] || esc(o.paymentMethod || '')}</span></div>
+
+          ${canPay && m ? `
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-sm">
+            <p class="font-black text-amber-900 flex items-center gap-1.5"><i class="fa-solid fa-money-bill-wave"></i> خطوات الدفع:</p>
+            ${o.paymentMethod === 'vodafone' && m.number ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على رقم فودافون كاش: <span class="font-black tracking-wider select-all" dir="ltr">${esc(m.number)}</span></p>` : ''}
+            ${o.paymentMethod === 'instapay' && m.addr ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على حساب انستاباي: <span class="font-black select-all" dir="ltr">${esc(m.addr)}</span></p>` : ''}
+            ${o.paymentMethod === 'crypto' && m.wallets ? `<p class="font-bold text-zinc-800">حوّل ما يعادل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على أحد المحافظ:</p><pre class="text-xs bg-white rounded-xl p-3 whitespace-pre-wrap font-bold" dir="ltr">${esc(m.wallets)}</pre>` : ''}
+            ${m.inst ? `<p class="text-xs text-zinc-600 leading-relaxed">${esc(m.inst)}</p>` : ''}
+          </div>` : ''}
+
+          ${canReceipt ? `
+          <div class="bg-zinc-50 border border-dashed border-zinc-300 rounded-2xl p-4 space-y-2.5">
+            <p class="font-black text-sm text-zinc-800">${o.hasReceipt ? 'الإيصال مرفوع، يمكنك استبداله:' : 'بعد التحويل، ارفع صورة الإيصال هنا:'}</p>
+            <input type="text" id="sender-${o.id}" placeholder="${o.paymentMethod === 'crypto' ? 'رقم العملية (Transaction Hash)' : 'الرقم اللي حوّلت منه'}" class="w-full px-3 py-2 rounded-xl bg-white border border-zinc-300 text-xs" />
+            <div class="flex items-center gap-2">
+              <label class="flex-1 cursor-pointer bg-white border border-zinc-300 hover:border-rose-500 rounded-xl px-3 py-2.5 text-xs font-black text-zinc-700 text-center transition-colors">
+                <i class="fa-solid fa-cloud-arrow-up"></i> اختار صورة الإيصال
+                <input type="file" accept="image/*,.heic,.heif" class="hidden" onchange="sendReceipt('${o.id}', this)" />
+              </label>
+              <button onclick="cancelOrder('${o.id}')" class="text-xs font-black text-zinc-400 hover:text-rose-600 px-2">إلغاء الطلب</button>
+            </div>
+          </div>` : ''}
+
+          ${o.status === 'under_review' ? `<div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs font-bold text-blue-800 flex items-center gap-2"><i class="fa-solid fa-hourglass-half"></i> إيصالك وصلنا، بنراجع الدفع وهنفعّل طلبك قريب.</div>` : ''}
+          ${o.status === 'rejected' && o.paymentNote ? `<div class="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-xs font-bold text-rose-800">سبب الرفض: ${esc(o.paymentNote)} — ممكن ترفع إيصال صحيح من فوق.</div>` : ''}
+          ${o.status === 'in_progress' ? `<div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 text-xs font-bold text-indigo-800 flex items-center gap-2"><i class="fa-solid fa-gears"></i> طلبك قيد التنفيذ حالياً.</div>` : ''}
+
+          ${o.downloads && o.downloads.length ? `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+            <p class="font-black text-sm text-emerald-900 flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i> مشترياتك الرقمية جاهزة:</p>
+            ${o.downloads.map(d => `
+              <a href="/dl/${d.token}" class="flex items-center justify-between bg-white border border-emerald-200 hover:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm font-black text-zinc-800 transition-colors">
+                <span>${esc(d.name)}</span>
+                <span class="text-emerald-600 text-xs flex items-center gap-1"><i class="fa-solid fa-download"></i> تحميل</span>
+              </a>`).join('')}
+            <p class="text-[11px] text-emerald-700 font-bold">الروابط خاصة بك وتنتهي بعد 30 يوم.</p>
+          </div>` : ''}
+
+          ${o.deliveryFiles && o.deliveryFiles.length ? `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+            <p class="font-black text-sm text-emerald-900"><i class="fa-solid fa-gift"></i> ملفات مسلّمة من الإدارة — اطلب رابط التحميل من الدعم:</p>
+            ${o.deliveryFiles.map(f => `<div class="text-xs font-bold text-zinc-700 bg-white rounded-xl px-3 py-2 border border-emerald-200">📎 ${esc(f.name)}</div>`).join('')}
+          </div>` : ''}
+          ${o.deliveryNote ? `<div class="bg-zinc-50 border border-zinc-200 rounded-2xl p-3.5 text-xs font-bold text-zinc-700 whitespace-pre-line">${esc(o.deliveryNote)}</div>` : ''}
+
+          ${o.items.some(i => i.type === 'service') && ['pending_payment','under_review','paid','in_progress'].includes(o.status) ? `
+          <details class="bg-sky-50 border border-sky-200 rounded-2xl p-4">
+            <summary class="font-black text-sm text-sky-900 cursor-pointer"><i class="fa-solid fa-screwdriver-wrench"></i> تفاصيل الخدمة المطلوبة ${o.hasBrief ? '(تم رفع ملف ✓)' : ''}</summary>
+            <div class="mt-3 space-y-2.5">
+              <textarea id="svcnotes-${o.id}" rows="3" placeholder="اشرح المطلوب بالتفصيل: الألوان، الأسماء، الروابط، أي تفاصيل مهمة" class="w-full px-3 py-2 rounded-xl bg-white border border-zinc-300 text-xs">${esc(o.serviceNotes || '')}</textarea>
+              <div class="flex items-center gap-2">
+                <label class="flex-1 cursor-pointer bg-white border border-zinc-300 hover:border-sky-500 rounded-xl px-3 py-2 text-xs font-black text-zinc-700 text-center transition-colors">
+                  <i class="fa-solid fa-paperclip"></i> ارفع ملف توضيحي (صورة / PDF / ZIP)
+                  <input type="file" accept="image/*,.heic,.heif,.pdf,.zip,.txt" class="hidden" onchange="sendBrief('${o.id}', this)" />
+                </label>
+                <button onclick="sendBriefNotes('${o.id}')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-black px-4 py-2 rounded-xl transition-colors">حفظ</button>
+              </div>
+            </div>
+          </details>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function compressImage(file, cb) {
+      if (file.type === 'image/heic' || file.type === 'image/heif' || /\.hei[cf]$/i.test(file.name)) {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+        s.onload = () => heic2any({ blob: file, toType: 'image/jpeg', quality: 0.85 }).then(b => compressImage(b, cb)).catch(() => cb(null));
+        s.onerror = () => cb(null);
+        document.head.appendChild(s);
+        return;
+      }
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const max = 1400;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > max) { const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        cb(cv.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); cb(null); };
+      img.src = url;
+    }
+
+    async function sendReceipt(oid, input) {
+      const file = input.files[0];
+      if (!file) return;
+      toast('جاري تجهيز الصورة...');
+      compressImage(file, async (dataUrl) => {
+        input.value = '';
+        if (!dataUrl) { toast('تعذر قراءة الصورة، جرب صورة أخرى'); return; }
+        const sender = (document.getElementById('sender-' + oid) || {}).value || '';
+        const isCrypto = (document.getElementById('sender-' + oid) || {}).placeholder || '';
+        const body = { image: dataUrl };
+        if (isCrypto.includes('Hash')) body.txn = sender; else body.sender = sender;
+        const r = await fetch('/api/orders/' + oid + '/receipt', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body)
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { toast(d.error || 'تعذر رفع الإيصال'); return; }
+        toast('تم رفع الإيصال، طلبك قيد المراجعة ✓');
+        load();
+      });
+    }
+
+    async function sendBrief(oid, input) {
+      const file = input.files[0];
+      if (!file) return;
+      const notes = (document.getElementById('svcnotes-' + oid) || {}).value || '';
+      const done = async (dataUrl) => {
+        input.value = '';
+        const body = { notes, name: file.name };
+        if (dataUrl) body.file = dataUrl;
+        const r = await fetch('/api/orders/' + oid + '/brief', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body)
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { toast(d.error || 'تعذر رفع الملف'); return; }
+        toast('تم حفظ تفاصيل الخدمة ✓');
+        load();
+      };
+      if (file.type.startsWith('image/')) { toast('جاري تجهيز الملف...'); compressImage(file, done); }
+      else {
+        if (file.size > 12 * 1024 * 1024) { toast('الملف أكبر من 12 ميجا'); input.value = ''; return; }
+        const rd = new FileReader();
+        rd.onload = () => done(rd.result);
+        rd.onerror = () => { toast('تعذر قراءة الملف'); input.value = ''; };
+        rd.readAsDataURL(file);
+      }
+    }
+
+    async function sendBriefNotes(oid) {
+      const notes = (document.getElementById('svcnotes-' + oid) || {}).value || '';
+      const r = await fetch('/api/orders/' + oid + '/brief', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ notes })
+      });
+      if (r.ok) { toast('تم الحفظ ✓'); load(); } else toast('تعذر الحفظ');
+    }
+
+    async function cancelOrder(oid) {
+      if (!confirm('متأكد إنك عايز تلغي الطلب ' + oid + '؟')) return;
+      const r = await fetch('/api/orders/' + oid + '/cancel', { method: 'POST', credentials: 'same-origin' });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.error || 'تعذر الإلغاء'); return; }
+      toast('تم إلغاء الطلب');
+      load();
+    }
+
+    load();
+  </script>
+</body>
+</html>

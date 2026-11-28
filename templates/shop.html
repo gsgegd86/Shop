@@ -245,6 +245,12 @@
       <!-- Action Buttons: Admin, Wishlist, Cart -->
       <div class="flex items-center gap-2 sm:gap-3">
 
+        <!-- My Purchases Button (visible when logged in) -->
+        <a id="navMyBtn" href="/my" class="hidden relative p-2.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-all active:scale-95 text-sm font-bold items-center gap-2" title="مشترياتي وطلباتي">
+          <i class="fa-solid fa-box-open text-theme-primary text-base"></i>
+          <span class="hidden sm:inline">مشترياتي</span>
+        </a>
+
         <!-- Account Button -->
         <a id="navAccountBtn" href="/login?next=/" class="relative p-2.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-all active:scale-95 text-sm font-bold flex items-center gap-2" title="حسابي">
           <i class="fa-solid fa-user text-theme-primary text-base"></i>
@@ -326,16 +332,16 @@
           <!-- Trust Badges -->
           <div class="grid grid-cols-3 gap-4 pt-6 border-t border-white/10 max-w-lg mx-auto lg:mx-0 text-center lg:text-right">
             <div>
-              <div class="text-xl sm:text-2xl font-black text-white">+100%</div>
-              <div class="text-xs text-zinc-400">منتجات أصلية مضمونة</div>
+              <div class="text-xl sm:text-2xl font-black text-white">تسليم فوري</div>
+              <div class="text-xs text-zinc-400">للمنتجات الرقمية بعد الدفع</div>
             </div>
             <div>
-              <div class="text-xl sm:text-2xl font-black text-theme-primary">24 ساعة</div>
-              <div class="text-xs text-zinc-400">تجهيز وشحن سريع</div>
+              <div class="text-xl sm:text-2xl font-black text-theme-primary">دفع مرن</div>
+              <div class="text-xs text-zinc-400">فودافون كاش • انستاباي • كريبتو</div>
             </div>
             <div>
-              <div class="text-xl sm:text-2xl font-black text-white">دفع آمن</div>
-              <div class="text-xs text-zinc-400">عند الاستلام أو إلكتروني</div>
+              <div class="text-xl sm:text-2xl font-black text-white">دعم مباشر</div>
+              <div class="text-xs text-zinc-400">متابعة طلبك أول بأول</div>
             </div>
           </div>
         </div>
@@ -508,27 +514,45 @@
         </div>
 
         <!-- Checkout Form (Shown when cart has items) -->
-        <form id="checkoutForm" onsubmit="submitOrder(event)" class="hidden bg-zinc-50 p-4 rounded-2xl border border-zinc-200 space-y-3.5">
+<form id="checkoutForm" onsubmit="submitOrder(event)" class="hidden bg-zinc-50 p-4 rounded-2xl border border-zinc-200 space-y-3.5">
           <h4 class="font-black text-zinc-950 text-sm flex items-center gap-2">
-            <i class="fa-solid fa-truck-fast text-theme-primary"></i>
-            <span>بيانات التوصيل وإتمام الطلب</span>
+            <i class="fa-solid fa-credit-card text-theme-primary"></i>
+            <span>إتمام الطلب والدفع</span>
           </h4>
           <div>
             <label class="block text-xs font-bold text-zinc-700 mb-1">الاسم بالكامل *</label>
             <input type="text" id="custName" required placeholder="مثال: أحمد محمود" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 text-sm focus:outline-none focus:border-theme-primary" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-zinc-700 mb-1">رقم الهاتف *</label>
+            <label class="block text-xs font-bold text-zinc-700 mb-1">رقم الهاتف (واتساب) *</label>
             <input type="tel" id="custPhone" required placeholder="010xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 text-sm focus:outline-none focus:border-theme-primary" />
           </div>
+          <div id="addressBlock" class="hidden space-y-3.5">
+            <div>
+              <label class="block text-xs font-bold text-zinc-700 mb-1">المحافظة *</label>
+              <select id="custGov" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 text-sm focus:outline-none focus:border-theme-primary">
+                <option value="">اختار المحافظة</option>
+                <option>القاهرة</option><option>الجيزة</option><option>الإسكندرية</option><option>القليوبية</option><option>الدقهلية</option><option>الشرقية</option><option>الغربية</option><option>المنوفية</option><option>البحيرة</option><option>كفر الشيخ</option><option>دمياط</option><option>بورسعيد</option><option>الإسماعيلية</option><option>السويس</option><option>الفيوم</option><option>بني سويف</option><option>المنيا</option><option>أسيوط</option><option>سوهاج</option><option>قنا</option><option>الأقصر</option><option>أسوان</option><option>البحر الأحمر</option><option>مطروح</option><option>شمال سيناء</option><option>جنوب سيناء</option><option>الوادي الجديد</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-zinc-700 mb-1">العنوان بالتفصيل *</label>
+              <textarea id="custAddress" rows="2" placeholder="المدينة، اسم الشارع ورقم العقار" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 text-sm focus:outline-none focus:border-theme-primary"></textarea>
+            </div>
+          </div>
+          <div id="serviceNotesBlock" class="hidden">
+            <label class="block text-xs font-bold text-zinc-700 mb-1">تفاصيل الخدمة المطلوبة</label>
+            <textarea id="custNotes" rows="3" placeholder="اشرح المطلوب بالتفصيل (ممكن ترفع ملف توضيحي بعد الطلب من صفحة مشترياتي)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 text-sm focus:outline-none focus:border-theme-primary"></textarea>
+          </div>
           <div>
-            <label class="block text-xs font-bold text-zinc-700 mb-1">العنوان بالتفصيل *</label>
-            <textarea id="custAddress" required rows="2" placeholder="المحافظة، المدينة، اسم الشارع ورقم العقار" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 text-sm focus:outline-none focus:border-theme-primary"></textarea>
+            <label class="block text-xs font-bold text-zinc-700 mb-1.5">طريقة الدفع *</label>
+            <div id="paymentMethodsList" class="space-y-2"></div>
           </div>
           <button type="submit" class="w-full py-3.5 rounded-2xl bg-theme-primary hover:bg-theme-primary text-white font-black text-sm shadow-theme transition-all active:scale-98 flex items-center justify-center gap-2">
             <i class="fa-solid fa-check-circle"></i>
-            <span>تأكيد وإرسال الطلب الآن</span>
+            <span>تأكيد الطلب</span>
           </button>
+          <p class="text-[11px] text-zinc-400 font-bold text-center leading-relaxed">بعد التأكيد هتظهرلك بيانات التحويل، وترفع صورة الإيصال من صفحة "مشترياتي". التسليم بعد تأكيد الدفع.</p>
         </form>
       </div>
 
@@ -536,7 +560,7 @@
       <div id="cartDrawerFooter" class="p-5 bg-zinc-50 border-t border-zinc-200">
         <div class="flex items-center justify-between text-sm text-zinc-600 mb-1">
           <span>الشحن:</span>
-          <span class="font-bold text-emerald-600">مجاني</span>
+          <span class="font-bold text-emerald-600" id="cartShippingVal">مجاني</span>
         </div>
         <div class="flex items-center justify-between text-lg font-black text-zinc-950">
           <span>الإجمالي الكلي:</span>
@@ -577,106 +601,21 @@
   <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script>
     // ==================== DEFAULT INITIAL DATA ====================
+    const DEFAULT_PRODUCTS = [];
+
     const DEFAULT_SETTINGS = {
       storeName: 'نوفا ستور',
       storeLogo: '',
       theme: 'red-black',
-      announcement: 'شحن مجاني وسريع لجميع الطلبات فوق 1500 جنيه • الدفع عند الاستلام متاح',
+      announcement: 'دفع آمن وسهل • تسليم فوري للمنتجات الرقمية • دعم مباشر',
       heroHeadline: 'أناقة الأبيض، قوة <span class="text-theme-primary">الأحمر</span>، وفخامة الأسود'
     };
 
-    const DEFAULT_PRODUCTS = [
-      {
-        id: 'prod-1',
-        name: 'سماعة رأس لاسلكية Pro Studio ANC',
-        price: 2450,
-        oldPrice: 3100,
-        category: 'إلكترونيات',
-        mainImage: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=900&q=80',
-          'https://images.unsplash.com/photo-1524678606370-a47ad25cb82a?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'استمتع بعزل ضوضاء نشط يصل إلى 45 ديسيبل مع صوت نقي فائق الوضوح. بطارية تدوم حتى 40 ساعة من التشغيل المتواصل، وسائد أذن فائقة النعومة وتصميم أسود مطفي مع لمسات معدنية فاخرة.'
-      },
-      {
-        id: 'prod-2',
-        name: 'ساعة ذكية رياضية Titan AMOLED',
-        price: 1890,
-        oldPrice: 2350,
-        category: 'ساعات',
-        mainImage: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=900&q=80',
-          'https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'شاشة AMOLED عالية السطوع مقاومة للخدش، مقاومة للماء بمعيار IP68، تتبع دقيق لنبضات القلب والأكسجين والأنشطة الرياضية مع إمكانية إجراء المكالمات عبر البلوتوث.'
-      },
-      {
-        id: 'prod-3',
-        name: 'حذاء رياضي عصري Redline Runner',
-        price: 1350,
-        oldPrice: 1700,
-        category: 'أزياء',
-        mainImage: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=900&q=80',
-          'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'تصميم جريء يجمع بين الخفة القصوى والراحة الفائقة طوال اليوم. نعل مرن ممتص للصدمات مع خامات شبكية تسمح بالتهوية المثالية.'
-      },
-      {
-        id: 'prod-4',
-        name: 'حقيبة ظهر احترافية للابتوب Urban Black',
-        price: 980,
-        oldPrice: 1250,
-        category: 'إكسسوارات',
-        mainImage: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1581605405669-fcdf81165afa?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'حقيبة مقاومة للماء والأمطار مزودة بمنفذ شحن USB خارجي وجيب مبطن لحماية اللابتوب حتى مقاس 16 بوصة، مثالية للعمل والسفر اليومي.'
-      },
-      {
-        id: 'prod-5',
-        name: 'كاميرا فورية كلاسيكية Noir Edition',
-        price: 3200,
-        oldPrice: 3750,
-        category: 'إلكترونيات',
-        mainImage: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'وثق أجمل لحظاتك واطبعها فوراً بجودة ألوان مذهلة. عدسة عالية الدقة مع فلاش ذكي تلقائي وتصميم كلاسيكي أنيق يخطف الأنظار.'
-      },
-      {
-        id: 'prod-6',
-        name: 'نظارة شمسية مستقطبة Carbon Matte',
-        price: 750,
-        oldPrice: 990,
-        category: 'إكسسوارات',
-        mainImage: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=900&q=80',
-        extraImages: [
-          'https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&w=900&q=80'
-        ],
-        description: 'عدسات مستقطبة لحماية كاملة من الأشعة فوق البنفسجية UV400 مع إطار خفيف الوزن مصنوع من ألياف الكربون المتينة.'
-      }
-    ];
 
-    const DEFAULT_ORDERS = [
-      {
-        id: 'ORD-1042',
-        customerName: 'كريم عبد العزيز',
-        phone: '01012345678',
-        address: 'القاهرة - مدينة نصر - شارع عباس العقاد',
-        items: [
-          { productId: 'prod-1', name: 'سماعة رأس لاسلكية Pro Studio ANC', price: 2450, qty: 1 }
-        ],
-        total: 2450,
-        status: 'pending',
-        createdAt: '2026-11-27 10:30 ص'
-      }
-    ];
+
+
+
+    const DEFAULT_ORDERS = [];
 
     // ==================== APPLICATION STATE ====================
     // Shared data comes from the server database (same for every visitor)
@@ -1013,6 +952,12 @@
       });
     }
 
+    function typeBadgeHtml(t) {
+      if (t === 'digital') return '<span class="px-2.5 py-1 rounded-xl bg-violet-600/90 text-white text-[11px] font-black flex items-center gap-1"><i class="fa-solid fa-file-arrow-down"></i>رقمي</span>';
+      if (t === 'service') return '<span class="px-2.5 py-1 rounded-xl bg-sky-600/90 text-white text-[11px] font-black flex items-center gap-1"><i class="fa-solid fa-screwdriver-wrench"></i>خدمة</span>';
+      return '';
+    }
+
     function productCardHtml(product) {
       const isLiked = wishlist.includes(product.id);
       const discount = product.oldPrice && product.oldPrice > product.price
@@ -1039,6 +984,7 @@
                   <span class="px-3 py-1 rounded-xl bg-zinc-950/85 backdrop-blur-xs text-white text-[11px] font-bold">
                     ${product.category}
                   </span>
+                  ${typeBadgeHtml(product.type)}
                   ${discount > 0 ? `
                     <span class="px-2.5 py-1 rounded-xl bg-theme-primary text-white text-[11px] font-black shadow">
                       خصم ${discount}%
@@ -1341,8 +1287,9 @@
               <span class="px-3.5 py-1 rounded-xl bg-theme-soft text-theme-primary text-xs font-black">
                 ${product.category}
               </span>
+              ${typeBadgeHtml(product.type)}
               <span class="text-xs text-emerald-600 font-bold flex items-center gap-1">
-                <i class="fa-solid fa-circle-check"></i> متوفر في المخزون
+                <i class="fa-solid fa-circle-check"></i> ${product.type === 'digital' ? 'تسليم رقمي بعد تأكيد الدفع' : product.type === 'service' ? 'خدمة تُنفذ حسب طلبك' : 'متوفر في المخزون'}
               </span>
             </div>
 
@@ -1520,6 +1467,24 @@
         `;
       }).join('');
 
+      // Type-aware checkout: address only for physical items, notes for services, payment list
+      const cartTypes = new Set(cart.map(i => { const p = products.find(x => x.id === i.productId); return (p && p.type) || 'physical'; }));
+      const hasPhysical = cartTypes.has('physical');
+      const hasService = cartTypes.has('service');
+      const addrBlock = document.getElementById('addressBlock');
+      if (addrBlock) {
+        addrBlock.classList.toggle('hidden', !hasPhysical);
+        document.getElementById('custAddress').required = hasPhysical;
+        document.getElementById('custGov').required = hasPhysical;
+      }
+      const svcBlock = document.getElementById('serviceNotesBlock');
+      if (svcBlock) svcBlock.classList.toggle('hidden', !hasService);
+      const shipCfg = settings.shipping || {};
+      const shipCost = hasPhysical && shipCfg.enabled !== false ? (parseInt(shipCfg.flat) || 0) : 0;
+      const shipVal = document.getElementById('cartShippingVal');
+      if (shipVal) shipVal.textContent = hasPhysical ? (shipCost ? shipCost.toLocaleString() + ' ج.م' : 'مجاني') : 'بدون شحن';
+      totalAmount += shipCost;
+      renderPaymentMethods();
       document.getElementById('cartTotalAmount').textContent = `${totalAmount.toLocaleString()} ج.م`;
     }
 
@@ -1588,15 +1553,24 @@
     async function submitOrder(event) {
       event.preventDefault();
       if (cart.length === 0 || orderSending) return;
+      const pm = document.querySelector('input[name="payMethod"]:checked');
+      if (!pm) { showToast('اختار طريقة الدفع الأول', 'error'); return; }
       orderSending = true;
-      const customerName0 = document.getElementById('custName').value.trim();
-      const phone0 = document.getElementById('custPhone').value.trim();
-      const address0 = document.getElementById('custAddress').value.trim();
+      const payload = {
+        customerName: document.getElementById('custName').value.trim(),
+        phone: document.getElementById('custPhone').value.trim(),
+        address: document.getElementById('custAddress').value.trim(),
+        governorate: document.getElementById('custGov').value,
+        serviceNotes: document.getElementById('custNotes').value.trim(),
+        paymentMethod: pm.value,
+        items: cart.map(c => ({ productId: c.productId, qty: c.qty }))
+      };
       try {
         const r = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customerName: customerName0, phone: phone0, address: address0, items: cart.map(c => ({ productId: c.productId, qty: c.qty })) })
+          credentials: 'same-origin',
+          body: JSON.stringify(payload)
         });
         const d = await r.json().catch(() => ({}));
         if (r.status === 401) { showToast('سجّل دخول الأول عشان تكمل الطلب', 'error'); setTimeout(() => location.href = '/login?next=/', 1200); orderSending = false; return; }
@@ -1606,11 +1580,30 @@
         updateCartUI();
         document.getElementById('checkoutForm').reset(); prefillCheckout();
         toggleDrawer('cartDrawer', false);
-        showToast(`تم استلام طلبك رقم ${d.id} بنجاح! سنتواصل معك قريباً`);
+        showToast(`تم إنشاء طلبك ${d.id}! أكمل الدفع من صفحة مشترياتي`);
+        setTimeout(() => { location.href = '/my'; }, 1400);
       } catch (e) {
         showToast('تعذر الاتصال بالسيرفر، حاول مرة أخرى', 'error');
       }
       orderSending = false;
+    }
+    function renderPaymentMethods() {
+      const box = document.getElementById('paymentMethodsList');
+      if (!box) return;
+      const pm = (settings && settings.payments) || {};
+      const defs = [
+        ['vodafone', 'فودافون كاش', 'تحويل على رقم المحفظة', 'fa-mobile-screen'],
+        ['instapay', 'انستاباي', 'تحويل فوري على الحساب', 'fa-building-columns'],
+        ['crypto', 'كريبتو (USDT وغيره)', 'تحويل على محفظة', 'fa-bitcoin-sign']
+      ];
+      const enabled = defs.filter(([k]) => pm[k] && pm[k].enabled);
+      if (!enabled.length) { box.innerHTML = '<p class="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">الدفع غير متاح حالياً.</p>'; return; }
+      box.innerHTML = enabled.map(([k, label, desc, icon], i) => `
+        <label class="flex items-center gap-3 bg-white border border-zinc-300 rounded-2xl px-3.5 py-3 cursor-pointer hover:border-theme-primary transition-colors">
+          <input type="radio" name="payMethod" value="${k}" ${i === 0 ? 'checked' : ''} class="accent-rose-600 w-4 h-4" />
+          <i class="fa-solid ${icon} text-theme-primary w-5 text-center"></i>
+          <span class="flex-1"><span class="block text-sm font-black text-zinc-900">${label}</span><span class="block text-[11px] text-zinc-500 font-bold">${desc}</span></span>
+        </label>`).join('');
     }
     function submitOrderLegacyUnused(event) {
       if (cart.length === 0) return;
@@ -1672,6 +1665,7 @@
   var u = (window.__BOOT__ || {}).user;
   var a = document.getElementById('navAccountBtn'), t = document.getElementById('navAccountText');
   if (u) { a.removeAttribute('href'); a.style.cursor='pointer'; t.textContent = (u.name || '').split(' ')[0]; a.title='تسجيل الخروج'; a.onclick = async function(){ if(confirm('تسجيل الخروج؟')){ await fetch('/api/logout',{method:'POST'}); location.reload(); } }; }
+  if (u) { var mb = document.getElementById('navMyBtn'); if (mb) { mb.classList.remove('hidden'); mb.classList.add('flex'); } }
   var n = 0, last = 0, el = document.getElementById('brandLogoContainer');
   el.addEventListener('click', function(){
     var now = Date.now(); n = (now - last < 1500) ? n + 1 : 1; last = now;
