@@ -7,23 +7,48 @@
     </div>
     <div id="cropRatios" style="display:flex;gap:6px;justify-content:center;margin:12px 0 4px;flex-wrap:wrap"></div>
     <div style="display:flex;align-items:center;gap:10px;margin:10px 0"><i class="fa-solid fa-magnifying-glass-minus" style="color:#71717a"></i><input id="cropZoom" type="range" min="1" max="4" step="0.01" value="1" style="flex:1;accent-color:#e11d48"><i class="fa-solid fa-magnifying-glass-plus" style="color:#71717a"></i></div>
-    <div style="font-size:11px;color:#71717a;text-align:center;margin-bottom:12px">اسحب الصورة لتحريكها، واستخدم الشريط للتكبير. الحجم النهائي يتظبط تلقائياً.</div>
+    <div style="font-size:11px;color:#71717a;text-align:center;margin-bottom:12px">اسحب الصورة لتحريكها، واستخدم الشريط للتكبير. اختر "أصلية" لو عايز الصورة كلها بدون قص. الحجم النهائي يتظبط تلقائياً.</div>
     <div style="display:flex;gap:8px"><button type="button" id="cropOk" style="flex:1;padding:12px;border:0;border-radius:14px;background:#e11d48;color:#fff;font:inherit;font-weight:900;cursor:pointer">قص واستخدم</button><button type="button" id="cropCancel" style="padding:12px 16px;border:1px solid #3f3f46;border-radius:14px;background:none;color:#a1a1aa;font:inherit;cursor:pointer">إلغاء</button></div>
   </div>
 </div>
 <script>
-// openCropper(file, {aspect: 4/3, outW: 1000, title}) -> Promise<dataURL | null>
+// openCropper(file, {aspect: 4/3, outW: 1000, title, allowOriginal: true}) -> Promise<dataURL | null>
+// Accepts any image the browser can decode, plus HEIC/HEIF (converted through heic2any).
+// Never fails silently: shows a clear toast when the picture cannot be used.
 function openCropper(file, opt) {
   opt = opt || {};
   return new Promise(function (resolve) {
     var modal = document.getElementById('cropModal'), stage = document.getElementById('cropStage'), img = document.getElementById('cropImg'), zoom = document.getElementById('cropZoom');
     var aspect = opt.aspect || 4 / 3, outW = opt.outW || 1000;
-    var url = URL.createObjectURL(file);
+    var allowOriginal = opt.allowOriginal !== false && !opt.lockAspect;
+    var url = null, converted = false, done = false;
     var W = Math.min(360, window.innerWidth - 90), H, base, scale, x, y;
     document.getElementById('cropTitle').textContent = opt.title || 'قص الصورة';
     document.getElementById('cropQueue').textContent = opt.queue || '';
+    function fail(msg) {
+      if (done) return; done = true;
+      modal.style.display = 'none';
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      img.removeAttribute('src');
+      if (window.showToast) showToast(msg, 'error'); else alert(msg);
+      resolve(null);
+    }
+    function close(v) {
+      if (done) return; done = true;
+      modal.style.display = 'none';
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      img.removeAttribute('src');
+      resolve(v);
+    }
+    function sizeStage() {
+      W = Math.min(360, window.innerWidth - 90);
+      H = Math.round(W / aspect);
+      var maxH = Math.round(window.innerHeight * 0.5);
+      if (H > maxH) { H = maxH; W = Math.round(H * aspect); }
+      stage.style.width = W + 'px'; stage.style.height = H + 'px';
+    }
     function layout(keep) {
-      H = Math.round(W / aspect); stage.style.width = W + 'px'; stage.style.height = H + 'px';
+      sizeStage();
       base = Math.max(W / img.naturalWidth, H / img.naturalHeight);
       if (!keep) { zoom.value = 1; scale = base; x = (W - img.naturalWidth * scale) / 2; y = (H - img.naturalHeight * scale) / 2; }
       clamp(); apply();
@@ -33,14 +58,25 @@ function openCropper(file, opt) {
       x = Math.min(0, Math.max(W - w, x)); y = Math.min(0, Math.max(H - h, y));
     }
     function apply() { img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')'; }
-    var ratios = opt.ratios || [['4:3', 4 / 3], ['1:1', 1], ['16:9', 16 / 9], ['3:4', 3 / 4]];
-    var rb = document.getElementById('cropRatios'); rb.innerHTML = '';
-    if (!opt.lockAspect) ratios.forEach(function (r) {
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = r[0];
-      b.style.cssText = 'padding:6px 12px;border-radius:10px;border:1px solid ' + (Math.abs(r[1] - aspect) < .01 ? '#e11d48' : '#3f3f46') + ';background:' + (Math.abs(r[1] - aspect) < .01 ? 'rgba(225,29,72,.2)' : 'none') + ';color:#fff;font:inherit;font-size:12px;cursor:pointer';
-      b.onclick = function () { aspect = r[1]; Array.from(rb.children).forEach(function (c) { c.style.borderColor = '#3f3f46'; c.style.background = 'none'; }); b.style.borderColor = '#e11d48'; b.style.background = 'rgba(225,29,72,.2)'; layout(false); };
-      rb.appendChild(b);
-    });
+    function buildRatios() {
+      var ratios = opt.ratios || [['4:3', 4 / 3], ['1:1', 1], ['16:9', 16 / 9], ['3:4', 3 / 4]];
+      if (allowOriginal) ratios = [['أصلية', 'orig']].concat(ratios);
+      var rb = document.getElementById('cropRatios'); rb.innerHTML = '';
+      if (opt.lockAspect) return;
+      ratios.forEach(function (r) {
+        var val = r[1] === 'orig' ? (img.naturalWidth / img.naturalHeight) : r[1];
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = r[0];
+        var on = Math.abs(val - aspect) < .01;
+        b.style.cssText = 'padding:6px 12px;border-radius:10px;border:1px solid ' + (on ? '#e11d48' : '#3f3f46') + ';background:' + (on ? 'rgba(225,29,72,.2)' : 'none') + ';color:#fff;font:inherit;font-size:12px;cursor:pointer';
+        b.onclick = function () {
+          aspect = r[1] === 'orig' ? (img.naturalWidth / img.naturalHeight) : r[1];
+          Array.from(rb.children).forEach(function (c) { c.style.borderColor = '#3f3f46'; c.style.background = 'none'; });
+          b.style.borderColor = '#e11d48'; b.style.background = 'rgba(225,29,72,.2)';
+          layout(false);
+        };
+        rb.appendChild(b);
+      });
+    }
     var drag = null;
     stage.onpointerdown = function (e) { drag = { px: e.clientX, py: e.clientY, x: x, y: y }; stage.setPointerCapture(e.pointerId); stage.style.cursor = 'grabbing'; };
     stage.onpointermove = function (e) { if (!drag) return; x = drag.x + e.clientX - drag.px; y = drag.y + e.clientY - drag.py; clamp(); apply(); };
@@ -48,20 +84,57 @@ function openCropper(file, opt) {
     function setZoom(z) { var cx = W / 2, cy = H / 2, ns = base * z, k = ns / scale; x = cx - (cx - x) * k; y = cy - (cy - y) * k; scale = ns; clamp(); apply(); }
     zoom.oninput = function () { setZoom(parseFloat(zoom.value)); };
     stage.onwheel = function (e) { e.preventDefault(); zoom.value = Math.min(4, Math.max(1, parseFloat(zoom.value) - e.deltaY * .002)); setZoom(parseFloat(zoom.value)); };
-    function close(v) { modal.style.display = 'none'; URL.revokeObjectURL(url); img.removeAttribute('src'); resolve(v); }
     document.getElementById('cropCancel').onclick = function () { close(null); };
     document.getElementById('cropOk').onclick = function () {
-      var c = document.createElement('canvas'), ow = Math.min(outW, Math.round(W / scale));
-      // never upscale beyond source pixels, never exceed outW
-      c.width = Math.max(64, Math.min(outW, Math.round(W / scale))); c.height = Math.round(c.width / aspect);
-      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(img, -x / scale, -y / scale, W / scale, H / scale, 0, 0, c.width, c.height);
-      close(c.toDataURL('image/jpeg', 0.82));
+      try {
+        var c = document.createElement('canvas');
+        c.width = Math.max(64, Math.min(outW, Math.round(W / scale))); c.height = Math.round(c.width / aspect);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, -x / scale, -y / scale, W / scale, H / scale, 0, 0, c.width, c.height);
+        close(c.toDataURL('image/jpeg', 0.82));
+      } catch (err) {
+        fail('حصلت مشكلة أثناء قص الصورة، جرب صورة تانية');
+      }
     };
-    img.onload = function () { modal.style.display = 'flex'; layout(false); };
-    img.onerror = function () { close(null); };
-    img.src = url;
+    function isHeic(f) {
+      var t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
+      return t.indexOf('heic') !== -1 || t.indexOf('heif') !== -1 || /\.(heic|heif)$/.test(n);
+    }
+    function loadBlob(blob) {
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      img.src = url;
+    }
+    img.onload = function () { modal.style.display = 'flex'; buildRatios(); layout(false); };
+    img.onerror = function () {
+      // Decode failed. If we have not tried HEIC conversion yet, try it before giving up.
+      if (!converted && window.heic2any) {
+        converted = true;
+        if (window.showToast) showToast('جاري تحويل الصورة لصيغة مدعومة...');
+        heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 }).then(function (out) {
+          loadBlob(Array.isArray(out) ? out[0] : out);
+        }).catch(function () {
+          fail('الصورة دي مش مدعومة. لو من الآيفون، حوّلها لـ JPEG من إعدادات الكاميرا أو جرب صورة تانية');
+        });
+      } else {
+        fail('الصورة دي مش مدعومة أو تالفة، جرب صورة تانية');
+      }
+    };
+    // Kick off: convert HEIC/HEIF up front when detected, otherwise load directly.
+    if (isHeic(file) && window.heic2any) {
+      converted = true;
+      if (window.showToast) showToast('جاري تحويل الصورة لصيغة مدعومة...');
+      heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 }).then(function (out) {
+        loadBlob(Array.isArray(out) ? out[0] : out);
+      }).catch(function () {
+        fail('الصورة دي مش مدعومة. لو من الآيفون، حوّلها لـ JPEG من إعدادات الكاميرا أو جرب صورة تانية');
+      });
+    } else if (isHeic(file)) {
+      fail('صيغة HEIC محتاجة إنترنت أول مرة عشان تتحول، تأكد من الاتصال وجرب تاني');
+    } else {
+      loadBlob(file);
+    }
   });
 }
 </script>
