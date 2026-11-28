@@ -1344,19 +1344,135 @@ def product_facts(p):
     return '\n'.join(parts)
 
 
-AI_SYS = ('أنت مساعد متجر بيشرح المنتجات بالعامية المصرية البسيطة والودودة. '
-          'اعتمد فقط على بيانات المنتج المكتوبة تحت. ممنوع تخترع مواصفات أو مميزات أو أسعار مش مذكورة. '
-          'لو السؤال إجابته مش في البيانات قول بصراحة إنك مش متأكد وانصح العميل يتواصل مع الدعم المباشر. '
-          'ممنوع تذكر أي طريقة تسليم أو دفع أو سياسة أو ضمان أو وقت مش مكتوبة صراحة في البيانات. '
-          'لو معلومة مش مكتوبة قول "مش متأكد، كلم الدعم المباشر". خلي الرد قصير ومفيد.')
+PAY_LABELS = {'vodafone': 'فودافون كاش', 'instapay': 'انستاباي', 'crypto': 'كريبتو USDT'}
+
+
+def _real_value(v):
+    """Return the configured value when it looks real, '' when it is a placeholder like 201000000000."""
+    s = str(v or '').strip()
+    if not s:
+        return ''
+    digits = ''.join(c for c in s if c.isdigit())
+    if digits and len(digits) >= 8 and len(set(digits)) <= 3:
+        return ''
+    if len(set(s)) <= 2:
+        return ''
+    return s
+
+
+def store_facts():
+    """Facts the assistant is allowed to state about the store, built from live settings."""
+    s = settings_all()
+    f = ['اسم المتجر: %s' % (s.get('storeName') or 'المتجر')]
+    pm = payment_methods()
+    if pm:
+        f.append('طرق الدفع المتاحة: %s. الدفع تحويل، وبيانات التحويل بتظهر للعميل في صفحة الطلب بعد ما يعمل الطلب.'
+                 % '، '.join(PAY_LABELS.get(k, k) for k in pm))
+    else:
+        f.append('الدفع متوقف مؤقتاً دلوقتي.')
+    f.append('خطوات الشراء: يعمل حساب، يضيف المنتج للسلة، يكمل الطلب ويختار طريقة الدفع، يحوّل المبلغ، وبعدها يرفع إثبات الدفع (صورة أو نص أو الاتنين) من صفحة "مشترياتي".')
+    f.append('بعد رفع الإثبات الإدارة بتراجع الطلب، ولما يتأكد الطلب بيتحول لمكتمل وبتظهر روابط التحميل في صفحة "مشترياتي".')
+    ship = s.get('shipping') or {}
+    if ship.get('enabled', True):
+        try:
+            flat = int(ship.get('flat') or 0)
+        except Exception:
+            flat = 0
+        f.append('الشحن متاح لكل المحافظات، %s، ومدة التوصيل من 2 إلى 5 أيام عمل حسب المحافظة.'
+                 % (('مصاريف الشحن %d ج.م' % flat) if flat else 'والشحن مجاني'))
+    else:
+        f.append('الشحن متوقف مؤقتاً دلوقتي.')
+    f.append('التسليم: المنتجات الرقمية بتتسلم فوراً بعد تأكيد الدفع، الخدمات بتتنفذ بعد تأكيد الدفع، والمنتجات المادية بتتشحن وتوصل في 2 إلى 5 أيام عمل.')
+    f.append('الاسترجاع: المنتجات الرقمية مش بترجع بعد التسليم إلا لو الملف تالف أو مش مطابق للوصف وساعتها بتتستبدل أو المبلغ بيترجع. الخدمات ممكن تتلغي قبل بدء التنفيذ. المنتجات المادية استبدال أو استرجاع خلال 14 يوم لو بحالتها الأصلية. رد المبلغ بيتم على نفس وسيلة الدفع خلال 5 إلى 10 أيام عمل.')
+    f.append('صلاحية روابط التحميل 30 يوم، والروابط خاصة بالعميل وممنوع مشاركتها مع حد تاني.')
+    c = s.get('contact') or {}
+    chans = []
+    if _real_value(c.get('whatsapp')):
+        chans.append('واتساب المتجر')
+    if _real_value(c.get('email')):
+        chans.append('إيميل المتجر')
+    chans.append('صفحة الدعم المباشر /support اللي بيرد فيها صاحب المتجر، والرد بيظهر للعميل في نفس الصفحة')
+    f.append('التواصل مع الدعم: %s.' % '، و'.join(chans))
+    return '\n'.join('- ' + x for x in f)
+
+
+AI_SYS = ('أنت مساعد متجر "نوفا ستور" وبتتكلم عامية مصرية بسيطة وودودة ومحترمة. '
+          'عندك "بيانات المتجر" و"بيانات المنتج" تحت، وكل إجابة لازم تكون منهم. '
+          'قواعد لازم تلتزم بيها: ممنوع تخترع مواصفات أو أسعار أو خصومات أو ضمان أو مواعيد أو سياسات مش مكتوبة في البيانات. '
+          'أسئلة الدفع والشحن والتسليم والاسترجاع وخطوات الشراء والحساب إجابتها موجودة في بيانات المتجر، فجاوب عليها من غير ما تحوّل العميل للدعم. '
+          'استخدم "الدعم المباشر" بس لو السؤال عن حالة طلب معيّن أو مشكلة في طلب أو شكوى أو حاجة مش موجودة في البيانات. '
+          'لو نصحت العميل بالدعم، قول كمان يضغط زرار "الدعم المباشر" أو يفتح صفحة /support. '
+          'الرد من 2 لـ 4 جمل قصيرة، من غير عناوين ولا رموز ماركداون ولا إيموجي كتير.')
+
+
+def ai_system(p=None):
+    parts = [AI_SYS, '', 'بيانات المتجر:', store_facts()]
+    if p:
+        parts += ['', 'بيانات المنتج:', product_facts(p)]
+        if p.get('aiExplain'):
+            parts += ['', 'شرح سابق للمنتج:', p['aiExplain']]
+    return '\n'.join(parts)
+
+
+def local_explain(p):
+    """Explanation built from the product record itself, used when the AI model is unavailable."""
+    kind = {'digital': 'منتج رقمي بيتسلم فوراً بعد تأكيد الدفع',
+            'service': 'خدمة بتتنفذ بعد تأكيد الدفع'}.get(p.get('type'), 'منتج مادي بيتشحن لكل المحافظات في 2 إلى 5 أيام عمل')
+    bits = ['%s: %s.' % (p.get('name') or 'المنتج', kind)]
+    try:
+        bits.append('سعره %s ج.م.' % ('{:,.0f}'.format(float(p.get('price') or 0))))
+    except Exception:
+        pass
+    d = (p.get('description') or '').strip()
+    if d:
+        bits.append(d[:260])
+    bits.append('لو عندك سؤال تاني عن المنتج اسألني هنا.')
+    return ' '.join(bits)
+
+
+def local_answer(q, p=None):
+    """Deterministic answer from store settings. Returns '' when the question needs a human."""
+    s = settings_all()
+    t = (q or '').strip()
+
+    def has(*words):
+        return any(w in t for w in words)
+
+    ship = s.get('shipping') or {}
+    try:
+        flat = int(ship.get('flat') or 0)
+    except Exception:
+        flat = 0
+    if has('شحن', 'توصيل', 'بتوصل', 'مصاريف', 'شيب'):
+        if not ship.get('enabled', True):
+            return 'الشحن متوقف مؤقتاً دلوقتي. تقدر تسأل عن أي منتج رقمي أو خدمة متاحة على الموقع.'
+        return 'الشحن لكل المحافظات، %s، والتوصيل من 2 إلى 5 أيام عمل حسب المحافظة. تقدر تتابع حالة الطلب من صفحة "مشترياتي".' % (('مصاريفه %d ج.م' % flat) if flat else 'ومجاني')
+    if has('دفع', 'فودافون', 'انستاباي', 'انستا باي', 'كريبتو', 'usdt', 'ادفع', 'أدفع'):
+        pm = payment_methods()
+        if not pm:
+            return 'الدفع متوقف مؤقتاً دلوقتي، جرب بعد شوية.'
+        return 'الدفع المتاح: %s. بعد ما تعمل الطلب بتظهرلك بيانات التحويل، وبعد التحويل ترفع إثبات الدفع (صورة أو نص أو الاتنين) من صفحة "مشترياتي" والإدارة بتراجعه.' % '، '.join(PAY_LABELS.get(k, k) for k in pm)
+    if has('تسليم', 'بيتسلم', 'استلم', 'تحميل', 'الملف'):
+        return 'المنتجات الرقمية بتتسلم فوراً بعد تأكيد الدفع، وروابط التحميل بتظهر في صفحة "مشترياتي" وصالحيتها 30 يوم. الخدمات بتتنفذ بعد تأكيد الدفع، والمادي بيشحن ويوصل في 2 إلى 5 أيام عمل.'
+    if has('استرجاع', 'ارجاع', 'أرجّع', 'استبدال', 'مبلغ', 'فلوس'):
+        return 'المنتجات الرقمية مش بترجع بعد التسليم إلا لو الملف تالف أو مش مطابق للوصف وساعتها بيتستبدل أو المبلغ بيترجع. الخدمات ممكن تلغيها قبل بدء التنفيذ، والمادي استرجاع خلال 14 يوم بحالته الأصلية. رد المبلغ على نفس وسيلة الدفع خلال 5 إلى 10 أيام عمل.'
+    if has('حساب', 'تسجيل', 'اسجل', 'أسجل'):
+        return 'الشراء بيحتاج حساب بسيط (اسم، إيميل، موبايل، باسورد) عشان تتابع طلبك وتلاقي روابط التحميل في أي وقت. التسجيل بياخد ثواني من صفحة "حسابي".'
+    if has('طلب', 'اوردر', 'أوردر', 'حالة'):
+        return 'تقدر تشوف حالة كل طلب من صفحة "مشترياتي" (قيد الدفع، قيد المراجعة، مكتمل). لو الطلب متأخر أو فيه مشكلة ابعت رقم الطلب في الدعم المباشر وهنراجعه.'
+    return ''
+
+
+def _needs_support(txt):
+    return ('الدعم' in (txt or '')) or ('دعم مباشر' in (txt or ''))
 
 
 def ai_explain(p):
     txt = groq_chat([
-        {'role': 'system', 'content': AI_SYS},
-        {'role': 'user', 'content': 'بيانات المنتج:\n%s\n\nاشرح المنتج للعميل في 3 إلى 5 جمل قصيرة: إيه هو، بيعمل إيه، وأهم تفاصيله. من غير عناوين ولا رموز زيادة.' % product_facts(p)}],
+        {'role': 'system', 'content': ai_system(p)},
+        {'role': 'user', 'content': 'اشرح المنتج للعميل في 3 إلى 5 جمل قصيرة: إيه هو، بيعمل إيه، وأهم تفاصيله. من غير عناوين ولا رموز زيادة.'}],
         max_tokens=350)
-    return txt
+    return txt or local_explain(p)
 
 
 def _src_hash(p):
@@ -1402,28 +1518,31 @@ def api_ai_explain(pid):
 
 @app.post('/api/ai/chat')
 def api_ai_chat():
-    if limited('aichat:' + ip(), 40, 3600):
-        return jsonify(error='كتير أوي دلوقتي، جرب بعد شوية أو كلم الدعم المباشر'), 429
+    if limited('aichat:' + ip(), 120, 3600):
+        return jsonify(error='كتير أوي دلوقتي، جرب بعد شوية أو افتح الدعم المباشر', support=True), 429
     d = request.get_json(silent=True) or {}
     products = kv_get('products') or []
-    p = next((x for x in products if x.get('id') == clean(d.get('productId'), 80)), None)
-    if not p:
-        return jsonify(error='المنتج غير موجود'), 404
+    pid = clean(d.get('productId'), 80)
+    p = None
+    if pid:
+        p = next((x for x in products if x.get('id') == pid), None)
+        if not p:
+            return jsonify(error='المنتج غير موجود'), 404
     hist = []
-    for m in (d.get('messages') or [])[-6:]:
+    for m in (d.get('messages') or [])[-8:]:
         if isinstance(m, dict) and m.get('role') in ('user', 'assistant'):
             c = clean(m.get('content'), 500)
             if c:
                 hist.append({'role': m['role'], 'content': c})
     if not hist or hist[-1]['role'] != 'user':
         return jsonify(error='اكتب سؤالك'), 400
-    ctx = AI_SYS + '\n\nبيانات المنتج:\n' + product_facts(p)
-    if p.get('aiExplain'):
-        ctx += '\n\nشرح سابق للمنتج:\n' + p['aiExplain']
-    t = groq_chat([{'role': 'system', 'content': ctx}] + hist, max_tokens=350)
+    q = hist[-1]['content']
+    t = groq_chat([{'role': 'system', 'content': ai_system(p)}] + hist, max_tokens=400)
     if not t:
-        return jsonify(error='المساعد مش متاح دلوقتي، اضغط دعم مباشر وهنرد عليك.'), 503
-    return jsonify(text=t)
+        t = local_answer(q, p)
+    if not t:
+        return jsonify(error='السؤال ده محتاج حد من الفريق. افتح الدعم المباشر وهنرد عليك في نفس الصفحة.', support=True), 503
+    return jsonify(text=t, support=_needs_support(t))
 
 
 def _support_init():
