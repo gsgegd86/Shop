@@ -153,7 +153,7 @@ function esc(t){var d=document.createElement('div');d.textContent=t;return d.inn
 function addMsg(box,cls,t){var d=document.createElement('div');d.className='m '+cls;d.textContent=t;box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
 (function(){var el=document.getElementById('aiExplain');if(el.querySelector('.ai-load')){fetch('/api/ai/explain/'+encodeURIComponent(PID)).then(function(r){return r.json()}).then(function(d){el.textContent=d.text||'اسألني عن أي تفصيلة في المنتج وأنا أشرحها لك.'}).catch(function(){el.textContent='اسألني عن أي تفصيلة في المنتج وأنا أشرحها لك.'})}})();
 async function aiSend(){var i=document.getElementById('aiInput'),q=i.value.trim();if(!q)return;var box=document.getElementById('aiMsgs'),b=document.getElementById('aiBtn');addMsg(box,'u',q);i.value='';aiHist.push({role:'user',content:q});b.disabled=true;var w=addMsg(box,'a','...');
-try{var r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:PID,messages:aiHist})});var d=await r.json();if(r.ok){w.textContent=d.text;aiHist.push({role:'assistant',content:d.text})}else{w.textContent=d.error||'حصلت مشكلة، جرب تاني';aiHist.pop()}}catch(e){w.textContent='حصلت مشكلة في الاتصال';aiHist.pop()}b.disabled=false}
+try{var r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:PID,messages:aiHist})});var d=await r.json();if(r.ok){w.textContent=d.text;aiHist.push({role:'assistant',content:d.text});if(d.support){var sa=document.createElement('a');sa.href='/support';sa.className='btn btn-primary';sa.style.cssText='display:inline-block;margin-top:8px;padding:8px 14px;font-size:12.5px';sa.textContent='الدعم المباشر ←';w.appendChild(sa)}}else{w.textContent=d.error||'حصلت مشكلة، جرب تاني';aiHist.pop()}}catch(e){w.textContent='حصلت مشكلة في الاتصال';aiHist.pop()}b.disabled=false}
 var tid=localStorage.getItem('supTid');if(!tid||!/^[0-9a-f]{24}$/.test(tid)){tid=Array.from(crypto.getRandomValues(new Uint8Array(12))).map(function(x){return x.toString(16).padStart(2,'0')}).join('');localStorage.setItem('supTid',tid)}
 var supLast=0,supTimer=null,supSeen={};
 function renderSup(ms){var box=document.getElementById('supMsgs');ms.forEach(function(m){var k=m.ts+m.who;if(supSeen[k])return;supSeen[k]=1;addMsg(box,m.who==='buyer'?'u':'a',m.text);if(m.ts>supLast)supLast=m.ts});if(ms.length)document.getElementById('supInfo').style.display='none'}
@@ -171,5 +171,6 @@ var els=document.querySelectorAll('.pp-box,.ai-box,.rev-sec,.grid-products .p-ca
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -6% 0px'});els.forEach(function(x){io.observe(x)});
 var img=document.getElementById('ppImg');if(img){img.style.opacity=0;img.style.transition='opacity .6s';var ok=function(){img.style.opacity=1};if(img.complete)ok();else img.onload=ok;img.onerror=ok}})();
 </script>
+<script src="/static/admin-entry.js?v=1" defer></script>
 </body>
 </html>
