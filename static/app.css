@@ -452,3 +452,10 @@ ul{margin:0;padding:0;list-style:none}
 .rev-sum{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:18px;background:var(--bg-soft);margin-bottom:18px}
 .rev-sum b{font-size:32px;font-weight:900;color:var(--primary);line-height:1}
 @media (max-width:900px){.pp{grid-template-columns:1fr;gap:22px;padding-top:24px}.pp-gallery{position:static}.trust-row{grid-template-columns:1fr}}
+
+.ask-box{display:none;flex-direction:column;gap:10px;background:#fafafa;border:1px solid #e5e5e5;border-radius:16px;padding:16px;margin:0 0 14px}
+.ask-box.open{display:flex}
+.ask-box h4{margin:0;font-weight:900}
+.ask-box input,.ask-box textarea{width:100%;padding:12px;border:1px solid #d4d4d4;border-radius:12px;font:inherit;background:#fff}
+.ask-msg{font-size:13px;font-weight:700}.ask-msg.ok{color:#15803d}.ask-msg.err{color:#dc2626}
+.ask-wa{font-size:13px;color:#16a34a;font-weight:800;text-align:center}

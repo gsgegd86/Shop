@@ -1266,6 +1266,35 @@ def page_refund():
                            content=legal_text('refund'), content_html=md_to_html(legal_text('refund')), updated=(s.get('legal') or {}).get('updated', ''))
 
 
+@app.post('/api/questions')
+def api_question_create():
+    if limited('question:' + ip(), 8, 3600):
+        return jsonify(error='محاولات كثيرة، حاول لاحقاً'), 429
+    d = request.get_json(silent=True) or {}
+    pid = clean(d.get('productId'), 80)
+    products = kv_get('products') or []
+    p = next((x for x in products if x.get('id') == pid), None)
+    if not p:
+        return jsonify(error='المنتج غير موجود'), 404
+    name = clean(d.get('name'), 80)
+    contact = clean(d.get('contact'), 120)
+    text = clean(d.get('text'), 800)
+    if len(text) < 3:
+        return jsonify(error='اكتب سؤالك'), 400
+    if len(contact) < 5:
+        return jsonify(error='اكتب رقم واتساب أو إيميل عشان نرد عليك'), 400
+    qs = kv_get('questions') or []
+    q = {'id': secrets.token_hex(5), 'pid': pid, 'productName': p.get('name', ''), 'name': name or 'زائر', 'contact': contact,
+         'text': text, 'ts': time.time(), 'done': False}
+    qs.insert(0, q)
+    kv_set('questions', qs[:200])
+    try:
+        notify_owner('سؤال جديد عن منتج', 'المنتج: %s\nالاسم: %s\nللتواصل: %s\nالسؤال: %s' % (q['productName'], q['name'], contact, text))
+    except Exception:
+        pass
+    return jsonify(ok=True)
+
+
 @app.get('/p/<pid>')
 def product_page(pid):
     products = kv_get('products') or []
@@ -1358,6 +1387,30 @@ if ADMIN_ENABLED:
         e = need_admin()
         if e: return e
         run('DELETE FROM reviews WHERE id=?', (rid,))
+        return jsonify(ok=True)
+
+    @app.get(b5 + '/api/questions')
+    def a_questions():
+        e = need_admin()
+        if e: return e
+        return jsonify(questions=kv_get('questions') or [])
+
+    @app.put(b5 + '/api/questions/<qid>')
+    def a_question_put(qid):
+        e = need_admin()
+        if e: return e
+        qs = kv_get('questions') or []
+        for q in qs:
+            if q.get('id') == qid:
+                q['done'] = bool((request.get_json(silent=True) or {}).get('done'))
+        kv_set('questions', qs)
+        return jsonify(ok=True)
+
+    @app.delete(b5 + '/api/questions/<qid>')
+    def a_question_del(qid):
+        e = need_admin()
+        if e: return e
+        kv_set('questions', [q for q in (kv_get('questions') or []) if q.get('id') != qid])
         return jsonify(ok=True)
 
     @app.get(b5 + '/api/carts')

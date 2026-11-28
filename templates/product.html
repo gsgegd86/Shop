@@ -81,7 +81,18 @@
       </div>
       <div class="pp-actions">
         <a href="/?add={{ p.id }}" class="btn btn-primary"><svg class="ico"><use href="#i-bag"/></svg> أضف للسلة واشتري</a>
-        {% if settings.contact and settings.contact.whatsapp %}<a href="https://wa.me/{{ settings.contact.whatsapp|replace('+','')|replace(' ','') }}" target="_blank" rel="noopener" class="btn btn-dark"><svg class="ico"><use href="#i-wa"/></svg> اسأل عن المنتج</a>{% endif %}
+        <button type="button" class="btn btn-dark" onclick="document.getElementById('askBox').classList.toggle('open');document.getElementById('askBox').scrollIntoView({behavior:'smooth',block:'center'})"><svg class="ico"><use href="#i-wa"/></svg> اسأل عن المنتج</button>
+      </div>
+      <div id="askBox" class="ask-box">
+        <h4>اسأل عن المنتج</h4>
+        <input id="askName" placeholder="اسمك (اختياري)" maxlength="80">
+        <input id="askContact" placeholder="رقم واتساب أو إيميل للرد عليك" maxlength="120">
+        <textarea id="askText" rows="3" placeholder="اكتب سؤالك هنا" maxlength="800"></textarea>
+        <button type="button" class="btn btn-primary" id="askSend" onclick="sendAsk()">إرسال السؤال</button>
+        <div id="askMsg" class="ask-msg"></div>
+        {% if settings.contact and settings.contact.whatsapp and settings.contact.whatsapp not in ('201000000000','') %}<a class="ask-wa" target="_blank" rel="noopener" href="https://wa.me/{{ settings.contact.whatsapp|replace('+','')|replace(' ','') }}?text={{ ('عندي سؤال عن: ' ~ p.name)|urlencode }}">أو كلمنا مباشرة على واتساب</a>{% endif %}
+      </div>
+      <div class="pp-actions" style="display:none">
       </div>
       <div class="trust-row">
         <div><svg class="ico"><use href="#i-shield"/></svg> دفع مؤمّن</div>
@@ -134,6 +145,12 @@ var n=S.storeName||'المتجر';document.getElementById('brandName').textConte
 document.getElementById('announceText').textContent=S.announcement||'تسليم فوري للمنتجات الرقمية بعد تأكيد الدفع';
 document.getElementById('year').textContent=new Date().getFullYear();
 if(S.storeLogo){document.getElementById('brandLogo').innerHTML='<img src="'+S.storeLogo+'" alt="'+n+'">';}})();
+</script>
+<script>
+async function sendAsk(){var m=document.getElementById('askMsg'),b=document.getElementById('askSend');m.className='ask-msg';m.textContent='';b.disabled=true;
+try{var r=await fetch('/api/questions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:{{ p.id|tojson }},name:document.getElementById('askName').value,contact:document.getElementById('askContact').value,text:document.getElementById('askText').value})});
+var d=await r.json();if(!r.ok){m.className='ask-msg err';m.textContent=d.error||'حصلت مشكلة، جرب تاني';}else{m.className='ask-msg ok';m.textContent='وصل سؤالك، هنرد عليك قريب.';document.getElementById('askText').value='';}}
+catch(e){m.className='ask-msg err';m.textContent='حصلت مشكلة في الاتصال';}b.disabled=false;}
 </script>
 </body>
 </html>

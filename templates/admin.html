@@ -596,6 +596,9 @@
         <button onclick="switchAdminTab('reviews')" id="tabBtn-reviews" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-star ml-1.5"></i> التقييمات
         </button>
+        <button onclick="switchAdminTab('questions')" id="tabBtn-questions" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-circle-question ml-1.5"></i> الأسئلة
+        </button>
         <button onclick="switchAdminTab('carts')" id="tabBtn-carts" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-cart-arrow-down ml-1.5"></i> السلات المتروكة
         </button>
@@ -1030,6 +1033,19 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
             <button onclick="loadReviewsTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
           </div>
           <div id="adminReviewsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <div id="adminTab-questions" class="admin-tab-content hidden space-y-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-lg font-black"><i class="fa-solid fa-circle-question text-orange-400 ml-1.5"></i> أسئلة العملاء عن المنتجات</h3>
+              <p class="text-xs text-zinc-400">أي سؤال بيتبعت من زر "اسأل عن المنتج" بيظهر هنا وبيجيلك إشعار.</p>
+            </div>
+            <button onclick="loadQuestionsTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
+          </div>
+          <div id="adminQuestionsList" class="space-y-2.5"></div>
         </div>
       </div>
 
@@ -2126,6 +2142,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       if (tabName === 'payments') loadPaymentsForm();
       if (tabName === 'files') loadAdminFiles();
       if (tabName === 'reviews') loadReviewsTab();
+      if (tabName === 'questions') loadQuestionsTab();
       if (tabName === 'carts') loadCartsTab();
       if (tabName === 'notify') loadNotifyForm();
       if (tabName === 'content') loadContentForm();
@@ -2800,6 +2817,34 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
     return '/img/' + d.id;
   }
 
+  async function loadQuestionsTab() {
+    const box = document.getElementById('adminQuestionsList');
+    box.innerHTML = '<p class="text-xs text-zinc-500">جاري التحميل...</p>';
+    try {
+      const d = await adminFetch('/api/questions');
+      const list = d.questions || [];
+      if (!list.length) { box.innerHTML = '<p class="text-xs text-zinc-500">مفيش أسئلة لسه.</p>'; return; }
+      box.innerHTML = list.map(function (q) { return `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div><b class="text-sm">${escapeHtml(q.name || 'زائر')}</b> <span class="text-[11px] text-zinc-500">${escapeHtml(q.productName || '')}</span> ${q.done ? '<span class="text-[10px] bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded-lg font-black">تم الرد</span>' : ''}</div>
+            <div class="flex gap-2">
+              <button onclick="setQuestionDone('${q.id}',${q.done ? 'false' : 'true'})" class="text-[11px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-bold">${q.done ? 'إلغاء' : 'تم الرد'}</button>
+              <button onclick="delQuestion('${q.id}')" class="text-[11px] px-3 py-1.5 rounded-lg bg-rose-950 text-rose-400 hover:bg-rose-900 font-bold">حذف</button>
+            </div>
+          </div>
+          <p class="text-xs text-zinc-300 leading-relaxed">${escapeHtml(q.text || '')}</p>
+          <p class="text-xs text-orange-400" dir="ltr">${escapeHtml(q.contact || '')}</p>
+        </div>`; }).join('');
+    } catch (e) { box.innerHTML = '<p class="text-xs text-rose-400">تعذر تحميل الأسئلة</p>'; }
+  }
+  async function setQuestionDone(id, done) {
+    try { await adminFetch('/api/questions/' + id, { method: 'PUT', body: { done: done } }); loadQuestionsTab(); } catch (e) { showToast('تعذر التحديث', 'error'); }
+  }
+  async function delQuestion(id) {
+    if (!confirm('حذف السؤال؟')) return;
+    try { await adminFetch('/api/questions/' + id, { method: 'DELETE' }); loadQuestionsTab(); } catch (e) { showToast('تعذر الحذف', 'error'); }
+  }
   async function loadReviewsTab() {
     const box = document.getElementById('adminReviewsList');
     box.innerHTML = '<p class="text-xs text-zinc-500">جاري التحميل...</p>';
