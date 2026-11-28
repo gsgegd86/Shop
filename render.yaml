@@ -1,0 +1,25 @@
+databases:
+  - name: shop-db
+    plan: free
+    databaseName: shop
+services:
+  - type: web
+    name: shop
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shop-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PATH
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        generateValue: true
