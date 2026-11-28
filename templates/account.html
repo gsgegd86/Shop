@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'تسجيل الدخول' if mode == 'login' else 'إنشاء حساب' }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:'Cairo',system-ui,sans-serif;color:#fff;background:#09090b;display:flex;align-items:center;justify-content:center;padding:20px;position:relative;overflow-x:hidden}
+body:before,body:after{content:"";position:fixed;width:420px;height:420px;border-radius:50%;filter:blur(110px);opacity:.35;z-index:0}
+body:before{background:#e11d48;top:-120px;right:-120px}body:after{background:#7c3aed;bottom:-140px;left:-120px}
+.card{position:relative;z-index:1;width:100%;max-width:430px;background:rgba(18,18,21,.85);backdrop-filter:blur(14px);border:1px solid #27272a;border-radius:28px;padding:34px 28px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.logo{width:60px;height:60px;border-radius:20px;background:linear-gradient(135deg,#e11d48,#be123c);display:flex;align-items:center;justify-content:center;font-size:26px;margin:0 auto 14px;box-shadow:0 10px 30px rgba(225,29,72,.4);overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:cover}
+h1{margin:0;text-align:center;font-weight:900;font-size:24px}
+.sub{text-align:center;color:#a1a1aa;font-size:13px;margin:6px 0 22px}
+.tabs{display:flex;background:#09090b;border:1px solid #27272a;border-radius:16px;padding:4px;margin-bottom:20px}
+.tabs a{flex:1;text-align:center;padding:10px;border-radius:12px;color:#a1a1aa;text-decoration:none;font-weight:800;font-size:14px}
+.tabs a.on{background:#e11d48;color:#fff}
+label{display:block;font-size:12px;font-weight:800;color:#d4d4d8;margin:14px 0 6px}
+.f{position:relative}.f i{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#71717a;font-size:14px}
+input{width:100%;padding:13px 40px 13px 14px;border-radius:14px;border:1px solid #3f3f46;background:#09090b;color:#fff;font:inherit;font-size:14px;outline:none;transition:.2s}
+input:focus{border-color:#e11d48;box-shadow:0 0 0 3px rgba(225,29,72,.18)}
+.eye{position:absolute;left:12px;top:50%;transform:translateY(-50%);background:none;border:0;color:#71717a;cursor:pointer;font-size:14px;padding:4px}
+button.go{width:100%;margin-top:22px;padding:14px;border:0;border-radius:16px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 10px 30px rgba(225,29,72,.35);transition:.2s}
+button.go:active{transform:scale(.98)}button.go:disabled{opacity:.6}
+.err{display:none;margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(225,29,72,.12);border:1px solid rgba(225,29,72,.4);color:#fda4af;font-size:13px;font-weight:700}
+.alt{text-align:center;color:#a1a1aa;font-size:13px;margin-top:18px}.alt a{color:#fb7185;font-weight:800;text-decoration:none}
+.back{display:block;text-align:center;margin-top:12px;color:#71717a;font-size:12px;text-decoration:none}
+</style></head>
+<body>
+<div class="card">
+  <div class="logo" id="logo"><i class="fa-solid fa-bolt"></i></div>
+  <h1>{{ 'أهلاً بعودتك' if mode == 'login' else 'أنشئ حسابك' }}</h1>
+  <p class="sub">{{ 'سجّل دخولك عشان تكمل طلبك' if mode == 'login' else 'خطوة واحدة وتبدأ تشتري' }}</p>
+  <div class="tabs">
+    <a href="/login?next={{ next|urlencode }}" class="{{ 'on' if mode == 'login' else '' }}">تسجيل الدخول</a>
+    <a href="/signup?next={{ next|urlencode }}" class="{{ 'on' if mode == 'signup' else '' }}">حساب جديد</a>
+  </div>
+  <form id="f" autocomplete="on">
+    {% if mode == 'signup' %}
+    <label>الاسم بالكامل</label><div class="f"><i class="fa-solid fa-user"></i><input name="name" autocomplete="name" required minlength="2" maxlength="80" placeholder="أحمد محمود"></div>
+    <label>رقم الهاتف</label><div class="f"><i class="fa-solid fa-phone"></i><input name="phone" type="tel" autocomplete="tel" required placeholder="010xxxxxxxx" dir="ltr" style="text-align:right"></div>
+    {% endif %}
+    <label>البريد الإلكتروني</label><div class="f"><i class="fa-solid fa-envelope"></i><input name="email" type="email" autocomplete="email" required placeholder="name@example.com" dir="ltr" style="text-align:right"></div>
+    <label>كلمة المرور</label><div class="f"><i class="fa-solid fa-lock"></i><input name="password" id="pw" type="password" autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}" required minlength="{{ 1 if mode == 'login' else 8 }}" placeholder="{{ '••••••••' if mode == 'login' else '8 أحرف على الأقل' }}"><button type="button" class="eye" onclick="var p=document.getElementById('pw');p.type=p.type==='password'?'text':'password'"><i class="fa-regular fa-eye" style="position:static;transform:none"></i></button></div>
+    <div class="err" id="err"></div>
+    <button class="go" id="btn">{{ 'دخول' if mode == 'login' else 'إنشاء الحساب' }}</button>
+  </form>
+  <div class="alt">{% if mode == 'login' %}مفيش حساب؟ <a href="/signup?next={{ next|urlencode }}">أنشئ حساب</a>{% else %}عندك حساب؟ <a href="/login?next={{ next|urlencode }}">سجّل دخول</a>{% endif %}</div>
+  <a class="back" href="/">← الرجوع للمتجر</a>
+</div>
+<script>
+fetch('/api/state').then(r=>r.json()).then(d=>{var l=d.settings&&d.settings.storeLogo;if(l)document.getElementById('logo').innerHTML='<img alt="" src="'+l.replace(/"/g,'&quot;')+'">'}).catch(function(){});
+document.getElementById('f').addEventListener('submit',async function(e){
+  e.preventDefault();var b=document.getElementById('btn'),er=document.getElementById('err');er.style.display='none';b.disabled=true;
+  var d=Object.fromEntries(new FormData(e.target).entries());
+  try{var r=await fetch('/api/{{ mode }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),credentials:'same-origin'});
+    var j=await r.json().catch(function(){return{}});
+    if(r.ok){location.href={{ next|tojson }};return}
+    er.textContent=j.error||'حصلت مشكلة، حاول تاني';er.style.display='block';
+  }catch(x){er.textContent='تعذر الاتصال، حاول تاني';er.style.display='block'}
+  b.disabled=false;
+});
+</script></body></html>
