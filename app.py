@@ -196,11 +196,21 @@ def public_user(u):
     return {'id': u.get('id'), 'name': u['name'], 'email': u['email'], 'phone': u.get('phone', ''), 'address': u.get('address', '')} if u else None
 
 def public_settings(s):
-    """Settings as served to visitors (payment details are what buyers must see)."""
-    return s
+    """Settings as served to visitors: payment details yes, secrets never."""
+    out = dict(s or {})
+    out.pop('notify', None)   # SMTP passwords / bot tokens must never reach a visitor
+    return out
 
-def boot_json(extra=None):
-    d = {'settings': public_settings(kv_get('settings')), 'products': kv_get('products'), 'user': public_user(current_user())}
+def boot_json(extra=None, full=False):
+    try:
+        summ, latest = reviews_summary()
+    except Exception:
+        summ, latest = {}, []
+    st = settings_all()
+    if not full:
+        st = public_settings(st)
+    d = {'settings': st, 'products': kv_get('products'), 'user': public_user(current_user()),
+         'reviews': summ, 'testimonials': latest, 'base': PUBLIC_BASE()}
     if extra: d.update(extra)
     return json.dumps(d, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
 
@@ -220,7 +230,7 @@ def clean(s, n):
 # ---------------- public ----------------
 @app.get('/')
 def shop():
-    return render_template('shop.html', boot=boot_json())
+    return render_template('shop.html', boot=boot_json(), settings=settings_all(), base=PUBLIC_BASE())
 
 @app.get('/my')
 def my_page():
@@ -340,7 +350,11 @@ def health():
 
 @app.get('/robots.txt')
 def robots():
-    return 'User-agent: *\nAllow: /\n', 200, {'Content-Type': 'text/plain'}
+    txt = 'User-agent: *\nAllow: /\nDisallow: /my\nDisallow: /api/\nDisallow: /dl/\n'
+    if ADMIN_PATH:
+        txt += 'Disallow: /%s\n' % ADMIN_PATH
+    txt += '\nSitemap: %s/sitemap.xml\n' % PUBLIC_BASE()
+    return txt, 200, {'Content-Type': 'text/plain'}
 
 # ---------------- checkout & orders (buyer) ----------------
 def payment_methods():
@@ -414,6 +428,17 @@ def create_order():
     }
     run('INSERT INTO orders (id, data, created) VALUES (?, ?, ?)', (oid, json.dumps(order, ensure_ascii=False), now))
     try:
+        run('DELETE FROM carts WHERE uid=?', (user['id'],))
+    except Exception:
+        pass
+    try:
+        notify_owner('طلب جديد %s' % oid,
+                     'العميل: %s\nالهاتف: %s\nطريقة الدفع: %s\nالمنتجات: %s' % (
+                         name, phone, method, '، '.join('%s ×%d' % (i['name'], i['qty']) for i in items)),
+                     order)
+    except Exception:
+        pass
+    try:
         user.pop('id', None); user['address'] = addr; user['phone'] = phone
         run('UPDATE users SET data=? WHERE email=?', (json.dumps(user, ensure_ascii=False), user['email']))
     except Exception: pass
@@ -461,13 +486,23 @@ def upload_receipt(oid):
         return jsonify(error='لا يمكن رفع إيصال لهذا الطلب الآن'), 400
     d = request.get_json(silent=True) or {}
     mime, raw = parse_data_url(d.get('image'))
-    if not raw:
-        return jsonify(error='ارفع صورة الإيصال (حجم أقل من 15 ميجا)'), 400
-    fid = save_file('receipt-' + oid + '.jpg', mime, raw, 'receipt')
-    o['receipt'] = {'fileId': fid, 'sender': clean(d.get('sender'), 120), 'txn': clean(d.get('txn'), 200), 'ts': time.time()}
+    note = clean(d.get('note'), 600)
+    sender = clean(d.get('sender'), 120)
+    txn = clean(d.get('txn'), 200)
+    if not raw and not (note or sender or txn):
+        return jsonify(error='أضف إثبات الدفع: نص (رقم العملية أو اسم المرسل) أو صورة أو الاثنين'), 400
+    rec = {'sender': sender, 'txn': txn, 'note': note, 'ts': time.time()}
+    if raw:
+        rec['fileId'] = save_file('receipt-' + oid + '.jpg', mime, raw, 'receipt')
+    o['receipt'] = rec
     o['status'] = 'under_review'
-    o.setdefault('history', []).append({'status': 'under_review', 'ts': time.time(), 'note': 'تم رفع إيصال الدفع'})
+    o.setdefault('history', []).append({'status': 'under_review', 'ts': time.time(), 'note': 'تم رفع إثبات الدفع'})
     save_order(o)
+    try:
+        notify_owner('إثبات دفع جديد للطلب %s' % oid,
+                     'العميل: %s\nالمرسل: %s\nرقم العملية: %s\nملاحظة: %s' % (o.get('customerName', ''), sender, txn, note), o)
+    except Exception:
+        pass
     return jsonify(ok=True)
 
 @app.post('/api/orders/<oid>/brief')
@@ -593,7 +628,7 @@ if ADMIN_ENABLED:
     def admin_page():
         if not authed():
             return render_template('login.html', base=base, error=request.args.get('e'))
-        return render_template('admin.html', base=base, boot=boot_json({'orders': all_orders()}))
+        return render_template('admin.html', base=base, boot=boot_json({'orders': all_orders()}, full=True))
 
     @app.post(base + '/login')
     def admin_login():
@@ -658,6 +693,23 @@ if ADMIN_ENABLED:
                     o['status'] = 'completed'
                     o.setdefault('history', []).append({'status': 'completed', 'ts': time.time(), 'note': 'تم التسليم الرقمي تلقائياً'})
         save_order(o)
+        if changed and o.get('email'):
+            try:
+                if st in ('paid', 'completed', 'delivered') and o.get('downloads'):
+                    links = '\n'.join('%s — %s/dl/%s' % (d.get('name', ''), PUBLIC_BASE(), d.get('token')) for d in o.get('downloads', []))
+                    email_buyer(o['email'], 'طلبك %s جاهز للتحميل' % o['id'],
+                                'أهلاً %s،\nتم تأكيد الدفع لطلبك %s.\nروابط التحميل:\n%s\n\nالروابط خاصة بك، من فضلك متشاركهاش.\n%s' % (
+                                    o.get('customerName', ''), o['id'], links, PUBLIC_BASE()),
+                                '<div dir="rtl" style="font-family:Cairo,Arial,sans-serif;font-size:15px;line-height:1.9">'
+                                '<p>أهلاً %s،</p><p>تم تأكيد الدفع لطلبك <b>%s</b>.</p><ul>%s</ul>'
+                                '<p style="color:#666;font-size:13px">الروابط خاصة بك، من فضلك متشاركهاش.</p></div>' % (
+                                    _html.escape(o.get('customerName', '')), o['id'],
+                                    ''.join('<li><a href="%s/dl/%s">%s</a></li>' % (PUBLIC_BASE(), d.get('token'), _html.escape(d.get('name', ''))) for d in o.get('downloads', []))))
+                else:
+                    email_buyer(o['email'], 'تحديث طلبك %s' % o['id'],
+                                'أهلاً %s،\nحالة طلبك %s بقت: %s\n%s' % (o.get('customerName', ''), o['id'], STATUS_LABELS.get(st, st), note or ''))
+            except Exception:
+                pass
         return jsonify(ok=True, order=public_order(o) | {'receipt': o.get('receipt'), 'brief': o.get('brief'), 'deliveryFiles': o.get('deliveryFiles', [])})
 
     @app.post(base + '/api/orders/<oid>/deliver-file')
@@ -757,6 +809,615 @@ if ADMIN_ENABLED:
         if e: return e
         run('DELETE FROM orders WHERE id=?', (oid,))
         return jsonify(ok=True)
+
+
+# =====================================================================
+# v5: legal pages, reviews, notifications, abandoned carts, SEO, images
+# =====================================================================
+import smtplib, ssl as _ssl, urllib.request as _urlreq, urllib.parse as _urlparse, html as _html
+
+DEFAULT_LEGAL = {
+    'updated': '2026-11-28',
+    'terms': '''## من نحن
+هذا المتجر يبيع منتجات وخدمات رقمية ومادية. باستخدامك للموقع أو إتمام أي طلب فإنك توافق على الشروط الموضحة في هذه الصفحة.
+
+## الطلبات والدفع
+- الطلب يعتبر مؤكداً بعد إتمام الدفع وتأكيد الإدارة له.
+- طرق الدفع المتاحة تظهر لك في صفحة إتمام الطلب، وبيانات التحويل تظهر بعد تأكيد الطلب.
+- لازم ترفع إثبات الدفع (صورة أو نص أو الاثنين) عشان نراجع طلبك.
+- الأسعار بالجنيه المصري وشاملة أي رسوم موضحة في صفحة الطلب.
+
+## التسليم
+- المنتجات الرقمية: بتتسلم تلقائياً بعد تأكيد الدفع، من صفحة "مشترياتي" أو على بريدك الإلكتروني.
+- الخدمات: التنفيذ بيبدأ بعد تأكيد الدفع، وبيتم التسليم خلال المدة المتفق عليها.
+- المنتجات المادية: الشحن لكل المحافظات، ومدة التوصيل من 2 إلى 5 أيام عمل.
+
+## الاستخدام العادل
+- ممنوع إعادة بيع أو مشاركة الملفات والروابط الرقمية مع أي شخص آخر.
+- روابط التحميل خاصة بك وصالحة لمدة محددة، وأي مشاركة لها بتعرض الرابط للإلغاء.''',
+    'privacy': '''## البيانات اللي بنجمعها
+- بيانات الحساب: الاسم، البريد الإلكتروني، رقم الهاتف.
+- بيانات الطلب: المنتجات، العنوان (للمنتجات المادية)، وبيانات إثبات الدفع.
+- بيانات تقنية بسيطة: نوع المتصفح والجهاز لتحسين تجربتك.
+
+## استخدام البيانات
+- تنفيذ طلباتك والتواصل معك بخصوصها.
+- إرسال تحديثات حالة الطلب وإشعارات التسليم.
+- تحسين المتجر وخدمة العملاء.
+
+## حماية البيانات
+- كلمات المرور مشفّرة ولا يمكن لأي شخص الاطلاع عليها.
+- بيانات الدفع (أرقام المحافظ أو الحسابات) بتظهر لك في صفحة الطلب فقط.
+- مش بنبيع أو نشارك بياناتك مع أي طرف ثالث لأغراض تسويقية.
+
+## حقوقك
+تقدر تطلب حذف حسابك وبياناتك في أي وقت من صفحة التواصل، وسيتم الحذف خلال مدة معقولة.''',
+    'refund': '''## سياسة الاسترجاع والاستبدال
+- المنتجات الرقمية: بعد التسليم لا يمكن استرجاعها، إلا لو الملف تالف أو غير مطابق للوصف، وفي الحالة دي بنستبدله أو نرجّع المبلغ بالكامل.
+- الخدمات: تقدر تلغي قبل بدء التنفيذ وتسترد المبلغ كاملاً. بعد بدء التنفيذ بيتم الاتفاق على نسبة الاسترداد حسب الشغل المنجز.
+- المنتجات المادية: الاستبدال أو الاسترجاع خلال 14 يوم من الاستلام لو المنتج بحالته الأصلية وبعلبته.
+
+## إجراءات الاسترجاع
+- تواصل معنا من صفحة التواصل أو واتساب برقم طلبك.
+- مراجعة الطلب خلال 48 ساعة.
+- رد المبلغ على نفس وسيلة الدفع خلال 5 إلى 10 أيام عمل.''',
+}
+
+DEFAULT_SEO = {
+    'title': '',
+    'description': 'متجر إلكتروني للمنتجات والخدمات الرقمية — تسليم فوري بعد تأكيد الدفع، دفع آمن بفودافون كاش وانستاباي وكريبتو، ودعم مباشر على واتساب.',
+    'keywords': 'متجر إلكتروني, منتجات رقمية, تسليم فوري, فودافون كاش, انستاباي, تصميمات, بوتات, كورسات',
+    'ogImage': '',
+}
+
+DEFAULT_NOTIFY = {
+    'email': {'enabled': False, 'provider': 'smtp', 'to': '', 'host': 'smtp.gmail.com', 'port': 587, 'user': '', 'pass': '', 'from': '', 'apikey': ''},
+    'whatsapp': {'enabled': False, 'phone': '', 'apikey': ''},
+    'telegram': {'enabled': False, 'token': '', 'chat': ''},
+    'buyerEmails': True,
+}
+
+DEFAULT_CONTACT = {'whatsapp': '', 'email': '', 'instagram': '', 'facebook': '', 'tiktok': ''}
+
+
+DEFAULT_STORE = {
+    'storeName': 'متجري',
+    'storeLogo': '',
+    'theme': 'red-black',
+    'announcement': 'تسليم فوري للمنتجات الرقمية بعد تأكيد الدفع • دفع آمن ومتابعة مباشرة',
+    'heroHeadline': 'منتجات وخدمات رقمية <span class="text-theme-primary">تسليم فوري</span> بعد تأكيد الدفع',
+}
+
+
+def settings_all():
+    """Settings merged with the v5 defaults so old rows keep working."""
+    s = kv_get('settings') or {}
+    for k, v in DEFAULT_STORE.items():
+        s.setdefault(k, v)
+    s.setdefault('legal', DEFAULT_LEGAL)
+    s.setdefault('seo', DEFAULT_SEO)
+    s.setdefault('notify', DEFAULT_NOTIFY)
+    s.setdefault('contact', DEFAULT_CONTACT)
+    s.setdefault('payments', {})
+    s.setdefault('shipping', {'enabled': True, 'flat': 0})
+    for k, v in DEFAULT_LEGAL.items():
+        s['legal'].setdefault(k, v)
+    for k, v in DEFAULT_SEO.items():
+        s['seo'].setdefault(k, v)
+    for ch, cfg in DEFAULT_NOTIFY.items():
+        if isinstance(cfg, dict):
+            cur = s['notify'].setdefault(ch, {})
+            for k2, v2 in cfg.items():
+                cur.setdefault(k2, v2)
+        else:
+            s['notify'].setdefault(ch, cfg)
+    for k, v in DEFAULT_CONTACT.items():
+        s['contact'].setdefault(k, v)
+    return s
+
+
+def init_db_v5():
+    run('CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, pid TEXT NOT NULL, uid TEXT NOT NULL, data TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)')
+    run('CREATE TABLE IF NOT EXISTS carts (uid TEXT PRIMARY KEY, data TEXT NOT NULL, updated DOUBLE PRECISION NOT NULL)')
+    run('CREATE TABLE IF NOT EXISTS mail_log (id TEXT PRIMARY KEY, data TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)')
+
+init_db_v5()
+
+
+# ---------------- email / notification engine ----------------
+def _smtp_send(cfg, to_addr, subject, body_text, body_html=None):
+    host = (cfg.get('host') or 'smtp.gmail.com').strip()
+    try:
+        port = int(cfg.get('port') or 587)
+    except Exception:
+        port = 587
+    user = (cfg.get('user') or '').strip()
+    pw = (cfg.get('pass') or '').strip()
+    frm = (cfg.get('from') or user or '').strip()
+    if not (host and user and pw and frm and to_addr):
+        raise ValueError('بيانات SMTP ناقصة')
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg['Subject'] = subject
+    msg['From'] = frm
+    msg['To'] = to_addr
+    msg.set_content(body_text or '')
+    if body_html:
+        msg.add_alternative(body_html, subtype='html')
+    if port == 465:
+        ctx = _ssl.create_default_context()
+        with smtplib.SMTP_SSL(host, port, timeout=15, context=ctx) as srv:
+            srv.login(user, pw)
+            srv.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as srv:
+            srv.starttls(context=_ssl.create_default_context())
+            srv.login(user, pw)
+            srv.send_message(msg)
+
+
+def _resend_send(cfg, to_addr, subject, body_text, body_html=None):
+    key = (cfg.get('apikey') or '').strip()
+    frm = (cfg.get('from') or 'onboarding@resend.dev').strip()
+    if not key:
+        raise ValueError('مفتاح Resend مطلوب')
+    payload = json.dumps({'from': frm, 'to': [to_addr], 'subject': subject,
+                          'text': body_text or '', 'html': body_html or None}).encode()
+    req = _urlreq.Request('https://api.resend.com/emails', data=payload,
+                          headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+    with _urlreq.urlopen(req, timeout=15) as r:
+        if r.status >= 300:
+            raise ValueError('Resend HTTP %s' % r.status)
+
+
+def send_email(cfg, to_addr, subject, body_text, body_html=None):
+    if (cfg.get('provider') or 'smtp') == 'resend':
+        return _resend_send(cfg, to_addr, subject, body_text, body_html)
+    return _smtp_send(cfg, to_addr, subject, body_text, body_html)
+
+
+def _wa_send(cfg, text):
+    phone = _re.sub(r'\D', '', cfg.get('phone') or '')
+    key = (cfg.get('apikey') or '').strip()
+    if not (phone and key):
+        raise ValueError('رقم الواتساب أو المفتاح ناقص')
+    u = 'https://api.callmebot.com/whatsapp.php?phone=%s&text=%s&apikey=%s' % (phone, _urlparse.quote(text), key)
+    with _urlreq.urlopen(u, timeout=15) as r:
+        r.read(200)
+
+
+def _tg_send(cfg, text):
+    token = (cfg.get('token') or '').strip()
+    chat = (cfg.get('chat') or '').strip()
+    if not (token and chat):
+        raise ValueError('توكن البوت أو الشات ناقص')
+    data = _urlparse.urlencode({'chat_id': chat, 'text': text, 'parse_mode': 'HTML'}).encode()
+    with _urlreq.urlopen('https://api.telegram.org/bot%s/sendMessage' % token, data=data, timeout=15) as r:
+        r.read(300)
+
+
+def log_notify(channel, ok, title, err=''):
+    try:
+        log = kv_get('notify_log') or []
+        log.insert(0, {'ts': time.time(), 'channel': channel, 'ok': bool(ok), 'title': title[:120], 'error': str(err)[:200]})
+        kv_set('notify_log', log[:30])
+    except Exception:
+        pass
+
+
+def notify_owner(title, body, order=None):
+    """Send a new-order / payment notification to the store owner on every enabled channel."""
+    s = settings_all()
+    n = s.get('notify') or {}
+    store = s.get('storeName') or 'المتجر'
+    text = '🔔 %s\n%s' % (title, body)
+    if order:
+        text += '\nرقم الطلب: %s\nالإجمالي: %s ج.م' % (order.get('id'), order.get('total'))
+    em = n.get('email') or {}
+    if em.get('enabled') and em.get('to'):
+        try:
+            send_email(em, em['to'], '%s — %s' % (store, title), text,
+                       '<div dir="rtl" style="font-family:Cairo,Arial,sans-serif;white-space:pre-line;font-size:15px">%s</div>' % _html.escape(text))
+            log_notify('email', True, title)
+        except Exception as e:
+            log_notify('email', False, title, e)
+    wa = n.get('whatsapp') or {}
+    if wa.get('enabled'):
+        try:
+            _wa_send(wa, text); log_notify('whatsapp', True, title)
+        except Exception as e:
+            log_notify('whatsapp', False, title, e)
+    tg = n.get('telegram') or {}
+    if tg.get('enabled'):
+        try:
+            _tg_send(tg, _html.escape(text)); log_notify('telegram', True, title)
+        except Exception as e:
+            log_notify('telegram', False, title, e)
+
+
+def email_buyer(to_addr, subject, text, html=None):
+    s = settings_all()
+    n = s.get('notify') or {}
+    if not n.get('buyerEmails', True) or not to_addr:
+        return
+    em = n.get('email') or {}
+    if not em.get('enabled'):
+        return
+    try:
+        send_email(em, to_addr, subject, text, html)
+        log_notify('buyer-email', True, subject)
+    except Exception as e:
+        log_notify('buyer-email', False, subject, e)
+
+
+def money(v):
+    try:
+        return '{:,.0f}'.format(float(v))
+    except Exception:
+        return str(v)
+
+
+
+# ---------------- reviews ----------------
+def review_rows(pid=None, only_approved=True):
+    if pid:
+        rows = run('SELECT id, data FROM reviews WHERE pid=? ORDER BY created DESC LIMIT 200', (pid,), 'all')
+    else:
+        rows = run('SELECT id, data FROM reviews ORDER BY created DESC LIMIT 500', (), 'all')
+    out = []
+    for rid, d in rows:
+        r = json.loads(d); r['id'] = rid
+        if only_approved and r.get('status') != 'approved':
+            continue
+        out.append(r)
+    return out
+
+
+def reviews_summary():
+    """{pid: {avg, count}} for the whole catalog, plus the newest 6 approved reviews."""
+    summ, latest = {}, []
+    for r in review_rows():
+        s = summ.setdefault(r['pid'], {'avg': 0, 'count': 0, 'sum': 0})
+        s['sum'] += int(r.get('stars') or 0); s['count'] += 1
+        latest.append(r)
+    for v in summ.values():
+        v['avg'] = round(v['sum'] / v['count'], 1) if v['count'] else 0
+        v.pop('sum', None)
+    return summ, latest[:6]
+
+
+def purchased_product(uid, pid):
+    for r in run('SELECT data FROM orders ORDER BY created DESC LIMIT 300', (), 'all'):
+        o = json.loads(r[0])
+        if o.get('userId') != uid:
+            continue
+        if o.get('status') not in ('paid', 'in_progress', 'shipped', 'delivered', 'completed', 'accepted'):
+            continue
+        if any(it.get('productId') == pid for it in o.get('items', [])):
+            return o['id']
+    return None
+
+
+@app.get('/api/reviews/<pid>')
+def api_reviews(pid):
+    rows = review_rows(clean(pid, 80))
+    return jsonify(reviews=[{'name': r.get('name', 'عميل'), 'stars': r.get('stars'), 'text': r.get('text', ''), 'ts': r.get('ts')} for r in rows[:60]])
+
+
+@app.post('/api/reviews')
+def api_review_create():
+    if limited('review:' + ip(), 20, 3600):
+        return jsonify(error='محاولات كثيرة، حاول لاحقاً'), 429
+    user = current_user()
+    if not user:
+        return jsonify(error='سجّل دخول الأول', login=True), 401
+    d = request.get_json(silent=True) or {}
+    pid = clean(d.get('productId'), 80)
+    try:
+        stars = int(d.get('stars'))
+    except Exception:
+        stars = 0
+    text = clean(d.get('text'), 800)
+    if stars < 1 or stars > 5:
+        return jsonify(error='التقييم من 1 إلى 5 نجوم'), 400
+    products = kv_get('products') or []
+    if not any(p.get('id') == pid for p in products):
+        return jsonify(error='المنتج غير موجود'), 404
+    oid = purchased_product(user['id'], pid)
+    if not oid:
+        return jsonify(error='التقييم متاح للعملاء اللي اشتروا المنتج فقط'), 403
+    data = {'pid': pid, 'uid': user['id'], 'name': user['name'], 'stars': stars, 'text': text,
+            'orderId': oid, 'status': 'approved', 'ts': time.time()}
+    old = run('SELECT id FROM reviews WHERE pid=? AND uid=?', (pid, user['id']), 'one')
+    if old:
+        run('UPDATE reviews SET data=? WHERE id=?', (json.dumps(data, ensure_ascii=False), old[0]))
+    else:
+        run('INSERT INTO reviews (id, pid, uid, data, created) VALUES (?, ?, ?, ?, ?)',
+            ('R-' + secrets.token_hex(8), pid, user['id'], json.dumps(data, ensure_ascii=False), time.time()))
+    # legacy rating mirror (used by older admin screens)
+    for p in products:
+        if p.get('id') == pid:
+            ratings = [r for r in (p.get('ratings') or []) if r.get('userId') != user['id']]
+            ratings.append({'userId': user['id'], 'name': user['name'], 'stars': stars, 'ts': time.time()})
+            p['ratings'] = ratings
+    kv_set('products', products)
+    return jsonify(ok=True)
+
+
+# ---------------- abandoned carts ----------------
+@app.post('/api/cart')
+def api_cart_save():
+    user = current_user()
+    if not user:
+        return jsonify(ok=False), 200
+    d = request.get_json(silent=True) or {}
+    items = []
+    for it in (d.get('items') or [])[:40]:
+        try:
+            qty = int(it.get('qty'))
+        except Exception:
+            continue
+        pid = clean(it.get('productId'), 80)
+        if pid and 1 <= qty <= 99:
+            items.append({'productId': pid, 'qty': qty})
+    if not items:
+        run('DELETE FROM carts WHERE uid=?', (user['id'],))
+        return jsonify(ok=True, cleared=True)
+    data = {'items': items, 'email': user.get('email', ''), 'name': user.get('name', ''), 'reminded': 0}
+    run('INSERT INTO carts (uid, data, updated) VALUES (?, ?, ?) ON CONFLICT (uid) DO UPDATE SET data=excluded.data, updated=excluded.updated',
+        (user['id'], json.dumps(data, ensure_ascii=False), time.time()))
+    return jsonify(ok=True)
+
+
+def cart_rows():
+    catalog = {p['id']: p for p in (kv_get('products') or [])}
+    out = []
+    for uid, d, upd in run('SELECT uid, data, updated FROM carts ORDER BY updated DESC LIMIT 200', (), 'all'):
+        c = json.loads(d)
+        items = []
+        for it in c.get('items', []):
+            p = catalog.get(it['productId'])
+            if not p:
+                continue
+            items.append({'productId': p['id'], 'name': p['name'], 'price': p.get('price', 0), 'qty': it['qty'], 'image': p.get('mainImage', '')})
+        if not items:
+            continue
+        out.append({'uid': uid, 'name': c.get('name', ''), 'email': c.get('email', ''), 'items': items,
+                    'total': sum(i['price'] * i['qty'] for i in items), 'updated': upd, 'reminded': c.get('reminded', 0)})
+    return out
+
+
+def send_cart_reminder(c, manual=True):
+    s = settings_all()
+    store = s.get('storeName') or 'المتجر'
+    lines = '\n'.join('• %s × %d — %s ج.م' % (i['name'], i['qty'], money(i['price'] * i['qty'])) for i in c['items'])
+    text = ('أهلاً %s،\nسلة مشترياتك في %s مستنياك:\n%s\nالإجمالي: %s ج.م\n\nكمّل طلبك من هنا: %s/\n'
+            % (c.get('name') or 'عميلنا العزيز', store, lines, money(c['total']), PUBLIC_BASE()))
+    html = ('<div dir="rtl" style="font-family:Cairo,Arial,sans-serif;font-size:15px;line-height:1.9">'
+            '<p>أهلاً %s،</p><p>سلة مشترياتك في <b>%s</b> مستنياك:</p><ul>%s</ul>'
+            '<p><b>الإجمالي: %s ج.م</b></p><p><a href="%s/" style="background:#111;color:#fff;padding:10px 18px;border-radius:12px;text-decoration:none">كمّل طلبك</a></p></div>'
+            % (_html.escape(c.get('name') or 'عميلنا العزيز'), _html.escape(store),
+               ''.join('<li>%s × %d — %s ج.م</li>' % (_html.escape(i['name']), i['qty'], money(i['price'] * i['qty'])) for i in c['items']),
+               money(c['total']), PUBLIC_BASE()))
+    em = (s.get('notify') or {}).get('email') or {}
+    if not (em.get('enabled') and c.get('email')):
+        raise ValueError('الإشعارات بالإيميل مش مفعّلة أو العميل مش عنده إيميل')
+    send_email(em, c['email'], '%s — سلتك مستنياك' % store, text, html)
+    log_notify('cart-reminder', True, c.get('email'))
+    row = run('SELECT data FROM carts WHERE uid=?', (c['uid'],), 'one')
+    if row:
+        dd = json.loads(row[0]); dd['reminded'] = int(dd.get('reminded') or 0) + 1
+        run('UPDATE carts SET data=? WHERE uid=?', (json.dumps(dd, ensure_ascii=False), c['uid']))
+    return True
+
+
+def PUBLIC_BASE():
+    return (os.environ.get('PUBLIC_BASE_URL') or 'https://shop-eosin-tau.vercel.app').rstrip('/')
+
+
+# ---------------- legal pages + SEO ----------------
+def legal_text(key):
+    s = settings_all()
+    return (s.get('legal') or {}).get(key) or DEFAULT_LEGAL.get(key, '')
+
+
+def md_to_html(text):
+    """Tiny markdown: ## headings, - bullets, **bold**, blank-line paragraphs."""
+    out, in_ul = [], False
+    def inline(t):
+        t = _html.escape(t)
+        t = _re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', t)
+        return t
+    for raw in (text or '').split('\n'):
+        line = raw.rstrip()
+        if line.startswith('## '):
+            if in_ul: out.append('</ul>'); in_ul = False
+            out.append('<h2>%s</h2>' % inline(line[3:]))
+        elif line.startswith('- '):
+            if not in_ul: out.append('<ul>'); in_ul = True
+            out.append('<li>%s</li>' % inline(line[2:]))
+        elif not line.strip():
+            if in_ul: out.append('</ul>'); in_ul = False
+        else:
+            if in_ul: out.append('</ul>'); in_ul = False
+            out.append('<p>%s</p>' % inline(line))
+    if in_ul: out.append('</ul>')
+    return '\n'.join(out)
+
+
+@app.get('/terms')
+def page_terms():
+    s = settings_all()
+    return render_template('legal.html', boot=boot_json(), settings=settings_all(), base=PUBLIC_BASE(), title='الشروط والأحكام', slug='terms',
+                           content=legal_text('terms'), content_html=md_to_html(legal_text('terms')), updated=(s.get('legal') or {}).get('updated', ''))
+
+
+@app.get('/privacy')
+def page_privacy():
+    s = settings_all()
+    return render_template('legal.html', boot=boot_json(), settings=settings_all(), base=PUBLIC_BASE(), title='سياسة الخصوصية', slug='privacy',
+                           content=legal_text('privacy'), content_html=md_to_html(legal_text('privacy')), updated=(s.get('legal') or {}).get('updated', ''))
+
+
+@app.get('/refund')
+def page_refund():
+    s = settings_all()
+    return render_template('legal.html', boot=boot_json(), settings=settings_all(), base=PUBLIC_BASE(), title='سياسة الاسترجاع', slug='refund',
+                           content=legal_text('refund'), content_html=md_to_html(legal_text('refund')), updated=(s.get('legal') or {}).get('updated', ''))
+
+
+@app.get('/p/<pid>')
+def product_page(pid):
+    products = kv_get('products') or []
+    p = next((x for x in products if x.get('id') == pid), None)
+    if not p:
+        abort(404)
+    summ, _ = reviews_summary()
+    rel = [x for x in products if x.get('id') != pid and (x.get('category') == p.get('category'))][:3]
+    if len(rel) < 3:
+        rel += [x for x in products if x.get('id') != pid and x not in rel][:3 - len(rel)]
+    return render_template('product.html', boot=boot_json(), settings=settings_all(), p=p, rating=summ.get(pid, {'avg': 0, 'count': 0}),
+                           reviews=review_rows(pid)[:30], related=rel, base=PUBLIC_BASE())
+
+
+@app.get('/sitemap.xml')
+def sitemap():
+    root = PUBLIC_BASE()
+    products = kv_get('products') or []
+    urls = ['%s/' % root, '%s/terms' % root, '%s/privacy' % root, '%s/refund' % root]
+    urls += ['%s/p/%s' % (root, _urlparse.quote(p['id'])) for p in products if p.get('id')]
+    body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for u in urls:
+        body.append('<url><loc>%s</loc><changefreq>daily</changefreq></url>' % _html.escape(u))
+    body.append('</urlset>')
+    return Response('\n'.join(body), content_type='application/xml')
+
+
+@app.get('/img/<fid>')
+def public_image(fid):
+    f = get_file(fid)
+    if not f or not str(f.get('mime', '')).startswith('image/'):
+        abort(404)
+    r = make_response(Response(f['raw'], content_type=f['mime']))
+    r.headers['Cache-Control'] = 'public, max-age=2592000, immutable'
+    return r
+
+
+# ---------------- cron: abandoned cart reminders ----------------
+@app.get('/api/cron/abandoned')
+def cron_abandoned():
+    key = request.args.get('key') or ''
+    expected = os.environ.get('CRON_KEY') or ''
+    if request.headers.get('x-vercel-cron') != '1' and (not expected or key != expected):
+        abort(403)
+    sent = 0
+    for c in cart_rows():
+        if c.get('reminded'):
+            continue
+        if time.time() - c['updated'] < 3 * 3600:
+            continue
+        try:
+            send_cart_reminder(c)
+            sent += 1
+        except Exception:
+            pass
+    return jsonify(ok=True, sent=sent)
+
+
+
+# ---------------- v5 admin: reviews, carts, notifications ----------------
+if ADMIN_ENABLED:
+    b5 = '/' + ADMIN_PATH
+
+    @app.get(b5 + '/api/reviews')
+    def a_reviews():
+        e = need_admin()
+        if e: return e
+        catalog = {p['id']: p.get('name', '') for p in (kv_get('products') or [])}
+        out = []
+        for r in review_rows(only_approved=False):
+            r['productName'] = catalog.get(r['pid'], '—')
+            out.append(r)
+        return jsonify(reviews=out)
+
+    @app.put(b5 + '/api/reviews/<rid>')
+    def a_review_put(rid):
+        e = need_admin()
+        if e: return e
+        row = run('SELECT data FROM reviews WHERE id=?', (rid,), 'one')
+        if not row: return jsonify(error='not found'), 404
+        d = json.loads(row[0])
+        body = request.get_json(silent=True) or {}
+        if body.get('status') in ('approved', 'hidden'):
+            d['status'] = body['status']
+            run('UPDATE reviews SET data=? WHERE id=?', (json.dumps(d, ensure_ascii=False), rid))
+        return jsonify(ok=True)
+
+    @app.delete(b5 + '/api/reviews/<rid>')
+    def a_review_del(rid):
+        e = need_admin()
+        if e: return e
+        run('DELETE FROM reviews WHERE id=?', (rid,))
+        return jsonify(ok=True)
+
+    @app.get(b5 + '/api/carts')
+    def a_carts():
+        e = need_admin()
+        if e: return e
+        return jsonify(carts=cart_rows())
+
+    @app.post(b5 + '/api/carts/<uid>/remind')
+    def a_cart_remind(uid):
+        e = need_admin()
+        if e: return e
+        c = next((x for x in cart_rows() if x['uid'] == uid), None)
+        if not c: return jsonify(error='السلة فاضية أو اتحولت لطلب'), 404
+        try:
+            send_cart_reminder(c)
+        except Exception as ex:
+            return jsonify(error='تعذر إرسال التذكير: %s' % ex), 400
+        return jsonify(ok=True)
+
+    @app.delete(b5 + '/api/carts/<uid>')
+    def a_cart_del(uid):
+        e = need_admin()
+        if e: return e
+        run('DELETE FROM carts WHERE uid=?', (uid,))
+        return jsonify(ok=True)
+
+    @app.post(b5 + '/api/notify/test')
+    def a_notify_test():
+        e = need_admin()
+        if e: return e
+        s = settings_all()
+        results = {}
+        n = s.get('notify') or {}
+        for ch in ('email', 'whatsapp', 'telegram'):
+            cfg = n.get(ch) or {}
+            if not cfg.get('enabled'):
+                results[ch] = 'متوقف'
+                continue
+            try:
+                if ch == 'email':
+                    send_email(cfg, cfg.get('to') or cfg.get('user'), '%s — إشعار تجريبي' % (s.get('storeName') or 'المتجر'),
+                               'ده إشعار تجريبي من متجرك. لو وصلك، الإشعارات شغالة تمام.')
+                elif ch == 'whatsapp':
+                    _wa_send(cfg, 'إشعار تجريبي من متجرك ✅')
+                else:
+                    _tg_send(cfg, 'إشعار تجريبي من متجرك ✅')
+                results[ch] = 'تم الإرسال'
+                log_notify(ch, True, 'test')
+            except Exception as ex:
+                results[ch] = 'فشل: %s' % ex
+                log_notify(ch, False, 'test', ex)
+        return jsonify(ok=True, results=results)
+
+    @app.get(b5 + '/api/notify/log')
+    def a_notify_log():
+        e = need_admin()
+        if e: return e
+        return jsonify(log=kv_get('notify_log') or [])
+
 
 if __name__ == '__main__':
     app.run(port=int(os.environ.get('PORT', 8000)))

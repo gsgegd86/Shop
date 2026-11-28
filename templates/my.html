@@ -150,20 +150,23 @@
           <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-sm">
             <p class="font-black text-amber-900 flex items-center gap-1.5"><i class="fa-solid fa-money-bill-wave"></i> خطوات الدفع:</p>
             ${o.paymentMethod === 'vodafone' && m.number ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على رقم فودافون كاش: <span class="font-black tracking-wider select-all" dir="ltr">${esc(m.number)}</span></p>` : ''}
-            ${o.paymentMethod === 'instapay' && m.addr ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على حساب انستاباي: <span class="font-black select-all" dir="ltr">${esc(m.addr)}</span></p>` : ''}
-            ${o.paymentMethod === 'crypto' && m.wallets ? `<p class="font-bold text-zinc-800">حوّل ما يعادل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على أحد المحافظ:</p><pre class="text-xs bg-white rounded-xl p-3 whitespace-pre-wrap font-bold" dir="ltr">${esc(m.wallets)}</pre>` : ''}
-            ${m.inst ? `<p class="text-xs text-zinc-600 leading-relaxed">${esc(m.inst)}</p>` : ''}
+            ${o.paymentMethod === 'instapay' && m.number ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على حساب انستاباي: <span class="font-black select-all" dir="ltr">${esc(m.number)}</span></p>` : ''}
+            ${o.paymentMethod === 'crypto' && m.number ? `<p class="font-bold text-zinc-800">حوّل ما يعادل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على المحفظة:</p><pre class="text-xs bg-white rounded-xl p-3 whitespace-pre-wrap font-bold select-all" dir="ltr">${esc(m.number)}</pre>` : ''}
+            ${m.instructions ? `<p class="text-xs text-zinc-600 leading-relaxed whitespace-pre-line">${esc(m.instructions)}</p>` : ''}
           </div>` : ''}
 
           ${canReceipt ? `
           <div class="bg-zinc-50 border border-dashed border-zinc-300 rounded-2xl p-4 space-y-2.5">
-            <p class="font-black text-sm text-zinc-800">${o.hasReceipt ? 'الإيصال مرفوع، يمكنك استبداله:' : 'بعد التحويل، ارفع صورة الإيصال هنا:'}</p>
-            <input type="text" id="sender-${o.id}" placeholder="${o.paymentMethod === 'crypto' ? 'رقم العملية (Transaction Hash)' : 'الرقم اللي حوّلت منه'}" class="w-full px-3 py-2 rounded-xl bg-white border border-zinc-300 text-xs" />
+            <p class="font-black text-sm text-zinc-800">${o.hasReceipt ? 'إثبات الدفع مرفوع — يمكنك تحديثه:' : 'بعد التحويل، ابعت إثبات الدفع (نص أو صورة أو الاثنين):'}</p>
+            <input type="text" id="sender-${o.id}" placeholder="${o.paymentMethod === 'crypto' ? 'رقم العملية (Transaction Hash)' : 'اسم أو رقم اللي حوّلت منه'}" class="w-full px-3 py-2 rounded-xl bg-white border border-zinc-300 text-xs" />
+            <textarea id="proofnote-${o.id}" rows="2" placeholder="تفاصيل إضافية: وقت التحويل، آخر 4 أرقام، أي ملاحظة (اختياري)" class="w-full px-3 py-2 rounded-xl bg-white border border-zinc-300 text-xs"></textarea>
+            <label class="block cursor-pointer bg-white border border-zinc-300 hover:border-rose-500 rounded-xl px-3 py-2.5 text-xs font-black text-zinc-700 text-center transition-colors">
+              <i class="fa-solid fa-cloud-arrow-up"></i> إرفاق صورة الإيصال (اختياري)
+              <input type="file" accept="image/*,.heic,.heif" class="hidden" onchange="showProofName('${o.id}', this)" id="proofimg-${o.id}" />
+            </label>
+            <p id="proofname-${o.id}" class="text-[11px] text-emerald-600 font-bold"></p>
             <div class="flex items-center gap-2">
-              <label class="flex-1 cursor-pointer bg-white border border-zinc-300 hover:border-rose-500 rounded-xl px-3 py-2.5 text-xs font-black text-zinc-700 text-center transition-colors">
-                <i class="fa-solid fa-cloud-arrow-up"></i> اختار صورة الإيصال
-                <input type="file" accept="image/*,.heic,.heif" class="hidden" onchange="sendReceipt('${o.id}', this)" />
-              </label>
+              <button onclick="submitProof('${o.id}')" class="flex-1 bg-zinc-950 hover:bg-rose-600 text-white text-xs font-black px-4 py-2.5 rounded-xl transition-colors"><i class="fa-solid fa-paper-plane"></i> إرسال إثبات الدفع</button>
               <button onclick="cancelOrder('${o.id}')" class="text-xs font-black text-zinc-400 hover:text-rose-600 px-2">إلغاء الطلب</button>
             </div>
           </div>` : ''}
@@ -189,6 +192,7 @@
             ${o.deliveryFiles.map(f => `<div class="text-xs font-bold text-zinc-700 bg-white rounded-xl px-3 py-2 border border-emerald-200">📎 ${esc(f.name)}</div>`).join('')}
           </div>` : ''}
           ${o.deliveryNote ? `<div class="bg-zinc-50 border border-zinc-200 rounded-2xl p-3.5 text-xs font-bold text-zinc-700 whitespace-pre-line">${esc(o.deliveryNote)}</div>` : ''}
+          ${['completed','delivered','paid'].includes(o.status) ? `<a href="/p/${encodeURIComponent(o.items[0].productId)}" class="flex items-center justify-center gap-2 bg-amber-50 border border-amber-200 hover:border-amber-400 rounded-2xl px-4 py-2.5 text-xs font-black text-amber-900 transition-colors"><i class="fa-solid fa-star"></i> قيّم تجربتك واكتب رأيك</a>` : ''}
 
           ${o.items.some(i => i.type === 'service') && ['pending_payment','under_review','paid','in_progress'].includes(o.status) ? `
           <details class="bg-sky-50 border border-sky-200 rounded-2xl p-4">
@@ -232,25 +236,34 @@
       img.src = url;
     }
 
-    async function sendReceipt(oid, input) {
-      const file = input.files[0];
-      if (!file) return;
-      toast('جاري تجهيز الصورة...');
-      compressImage(file, async (dataUrl) => {
-        input.value = '';
-        if (!dataUrl) { toast('تعذر قراءة الصورة، جرب صورة أخرى'); return; }
-        const sender = (document.getElementById('sender-' + oid) || {}).value || '';
-        const isCrypto = (document.getElementById('sender-' + oid) || {}).placeholder || '';
-        const body = { image: dataUrl };
-        if (isCrypto.includes('Hash')) body.txn = sender; else body.sender = sender;
+    function showProofName(oid, input) {
+      const el = document.getElementById('proofname-' + oid);
+      if (el) el.textContent = input.files[0] ? '📎 ' + input.files[0].name : '';
+    }
+
+    async function submitProof(oid) {
+      const sender = ((document.getElementById('sender-' + oid) || {}).value || '').trim();
+      const note = ((document.getElementById('proofnote-' + oid) || {}).value || '').trim();
+      const input = document.getElementById('proofimg-' + oid);
+      const file = input && input.files[0];
+      if (!sender && !note && !file) { toast('اكتب رقم العملية أو ارفع صورة الإيصال'); return; }
+      const o = ORDERS.find(x => x.id === oid) || {};
+      const body = { sender: sender, note: note };
+      if (o.paymentMethod === 'crypto' && sender) { body.txn = sender; body.sender = ''; }
+      const send = async (dataUrl) => {
+        if (dataUrl) body.image = dataUrl;
         const r = await fetch('/api/orders/' + oid + '/receipt', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body)
         });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) { toast(d.error || 'تعذر رفع الإيصال'); return; }
-        toast('تم رفع الإيصال، طلبك قيد المراجعة ✓');
+        if (!r.ok) { toast(d.error || 'تعذر إرسال إثبات الدفع'); return; }
+        toast('تم إرسال إثبات الدفع، طلبك قيد المراجعة ✓');
         load();
-      });
+      };
+      if (file) {
+        toast('جاري تجهيز الصورة...');
+        compressImage(file, (d) => { if (!d) { toast('تعذر قراءة الصورة، جرب صورة أخرى'); return; } send(d); });
+      } else { send(null); }
     }
 
     async function sendBrief(oid, input) {

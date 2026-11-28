@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="red-black">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>{{ p.name }} | {{ settings.storeName }}</title>
+<meta name="description" content="{{ (p.description or p.name)|truncate(155, True, '') }} — {{ settings.storeName }}. تسليم فوري بعد تأكيد الدفع.">
+<link rel="canonical" href="{{ base }}/p/{{ p.id }}">
+<meta property="og:type" content="product">
+<meta property="og:title" content="{{ p.name }} | {{ settings.storeName }}">
+<meta property="og:description" content="{{ (p.description or p.name)|truncate(180, True, '') }}">
+<meta property="og:url" content="{{ base }}/p/{{ p.id }}">
+{% if p.mainImage %}<meta property="og:image" content="{{ p.mainImage }}">{% endif %}
+<meta property="product:price:amount" content="{{ p.price }}">
+<meta property="product:price:currency" content="EGP">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2309090b'/><path d='M56 18 34 56h16l-6 26 24-40H52z' fill='%23e11d48'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css?v=5">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Product","name":{{ p.name|tojson }},"description":{{ (p.description or p.name)|tojson }},
+{% if p.mainImage %}"image":[{{ p.mainImage|tojson }}],{% endif %}
+"sku":{{ p.id|tojson }},"category":{{ (p.category or '')|tojson }},"brand":{"@type":"Brand","name":{{ settings.storeName|tojson }}},
+"offers":{"@type":"Offer","url":"{{ base }}/p/{{ p.id }}","priceCurrency":"EGP","price":{{ p.price }},"availability":"https://schema.org/InStock","itemCondition":"https://schema.org/NewCondition","seller":{"@type":"Organization","name":{{ settings.storeName|tojson }}}}
+{% if rating.count %},"aggregateRating":{"@type":"AggregateRating","ratingValue":{{ rating.avg }},"reviewCount":{{ rating.count }}}{% endif %}
+}
+</script>
+</head>
+<body>
+<script>window.__BOOT__ = {{ boot|safe }};</script>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5"/><path d="M4 20h16"/></symbol>
+<symbol id="i-wa" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-12 6.9L4 20l1.2-3.8A8 8 0 1 1 20 12z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3-5.6 3 1.2-6.2L3 9.5l6.3-.8L12 3z"/></symbol>
+<symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></symbol>
+</defs></svg>
+<div class="announce"><div class="announce-in"><span class="dot"></span><span id="announceText"></span></div></div>
+<header class="site-head">
+  <div class="wrap head-in">
+    <a href="/" class="brand"><span class="brand-logo" id="brandLogo"><svg class="ico" style="font-size:19px"><use href="#i-bolt"/></svg></span><span><span class="brand-name" id="brandName">المتجر</span><span class="brand-tag">جودة مضمونة • تسليم فوري</span></span></a>
+    <div style="margin-inline-start:auto;display:flex;gap:8px">
+      <a href="/my" class="icon-btn" title="مشترياتي"><svg class="ico"><use href="#i-box"/></svg></a>
+      <a href="/?add={{ p.id }}" class="btn btn-primary" style="padding:10px 16px;font-size:12.5px"><svg class="ico"><use href="#i-bag"/></svg> أضف للسلة</a>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="crumb" style="padding-top:18px;color:var(--ink-3)"><a href="/">الرئيسية</a><span class="sep">/</span><a href="/#products">{{ p.category or 'المنتجات' }}</a><span class="sep">/</span><span>{{ p.name }}</span></div>
+  <div class="pp">
+    <div class="pp-gallery">
+      <div class="pp-main"><img id="ppImg" src="{{ p.mainImage or '' }}" alt="{{ p.name }}" width="700" height="700"></div>
+      {% set imgs = ([p.mainImage] + (p.extraImages or [])) | select | list %}
+      {% if imgs|length > 1 %}
+      <div class="pp-thumbs">
+        {% for u in imgs %}<button class="{{ 'on' if loop.first else '' }}" onclick="swap(this,'{{ u }}')"><img src="{{ u }}" alt="{{ p.name }} — صورة {{ loop.index }}" loading="lazy"></button>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="pp-info">
+      <span class="pm-cat">{{ p.category or ('رقمي' if p.type=='digital' else 'خدمة' if p.type=='service' else 'منتج') }}</span>
+      <h1>{{ p.name }}</h1>
+      <div class="pp-meta">
+        {% if rating.count %}<span style="color:#f59e0b;font-weight:900">★★★★★</span><span>{{ rating.avg }} من {{ rating.count }} تقييم</span>{% else %}<span>لسه مفيش تقييمات</span>{% endif %}
+        <span>•</span><span>{{ 'تسليم رقمي فوري' if p.type=='digital' else 'تنفيذ حسب الطلب' if p.type=='service' else 'شحن لكل المحافظات' }}</span>
+      </div>
+      <div class="pp-price"><b>{{ '{:,.0f}'.format(p.price|float) }} ج.م</b>{% if p.oldPrice and p.oldPrice > p.price %}<s>{{ '{:,.0f}'.format(p.oldPrice|float) }} ج.م</s>{% endif %}</div>
+      <p class="pp-desc">{{ p.description or 'منتج مختار بعناية من متجرنا.' }}</p>
+      <div class="pp-box">
+        <h4>ليه تشتري من هنا</h4>
+        <ul class="pm-list">
+          <li><svg class="ico"><use href="#i-check"/></svg> {{ 'تسليم رقمي فوري بعد تأكيد الدفع' if p.type=='digital' else 'تنفيذ احترافي بعد تأكيد الدفع' if p.type=='service' else 'شحن سريع لكل المحافظات' }}</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> دفع آمن: فودافون كاش / انستاباي / كريبتو</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> دعم ومتابعة على واتساب</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> استبدال فوري لو الملف فيه مشكلة</li>
+        </ul>
+      </div>
+      <div class="pp-actions">
+        <a href="/?add={{ p.id }}" class="btn btn-primary"><svg class="ico"><use href="#i-bag"/></svg> أضف للسلة واشتري</a>
+        {% if settings.contact and settings.contact.whatsapp %}<a href="https://wa.me/{{ settings.contact.whatsapp|replace('+','')|replace(' ','') }}" target="_blank" rel="noopener" class="btn btn-dark"><svg class="ico"><use href="#i-wa"/></svg> اسأل عن المنتج</a>{% endif %}
+      </div>
+      <div class="trust-row">
+        <div><svg class="ico"><use href="#i-shield"/></svg> دفع مؤمّن</div>
+        <div><svg class="ico"><use href="#i-dl"/></svg> تسليم فوري</div>
+        <div><svg class="ico"><use href="#i-truck"/></svg> شحن سريع</div>
+      </div>
+    </div>
+  </div>
+
+  <section class="rev-sec">
+    <h2>تقييمات العملاء</h2>
+    {% if rating.count %}<div class="rev-sum"><b>{{ rating.avg }}</b><div><div style="color:#f59e0b;font-size:15px;font-weight:900">★★★★★</div><div style="font-size:12px;color:var(--ink-3)">من {{ rating.count }} تقييم موثّق</div></div></div>{% endif %}
+    <div class="rev-list">
+      {% for r in reviews %}
+      <div class="rev"><div class="rev-top"><b>{{ r.name }}</b><span style="color:#f59e0b;font-size:12px">{{ '★' * (r.stars|int) }}</span></div>{% if r.text %}<p>{{ r.text }}</p>{% endif %}</div>
+      {% else %}
+      <p style="font-size:13px;color:var(--ink-3)">لسه مفيش تقييمات لهذا المنتج. أول تقييم ممكن يكون تقييمك!</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if related %}
+  <section style="padding:10px 0 50px;border-top:1px solid var(--line)">
+    <h2 style="font-size:20px;font-weight:900;margin:24px 0 16px">منتجات مشابهة</h2>
+    <div class="grid-products">
+      {% for r in related %}
+      <article class="p-card">
+        <a href="/p/{{ r.id }}" class="p-media"><img src="{{ r.mainImage or '' }}" alt="{{ r.name }}" loading="lazy" width="400" height="300"></a>
+        <div class="p-body"><div class="p-cat">{{ r.category or '' }}</div><h3 class="p-name">{{ r.name }}</h3>
+          <div class="p-foot"><div class="p-price">{{ '{:,.0f}'.format(r.price|float) }} ج.م</div><a class="p-add" href="/p/{{ r.id }}" aria-label="تفاصيل"><svg class="ico"><use href="#i-arrow-r"/></svg></a></div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</main>
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-bottom" style="margin-top:0;border:0;padding-top:0">
+      <span>© <span id="year"></span> <span id="footName">المتجر</span> — كل الحقوق محفوظة.</span>
+      <span><a href="/terms">الشروط</a> • <a href="/privacy">الخصوصية</a> • <a href="/refund">الاسترجاع</a></span>
+    </div>
+  </div>
+</footer>
+<script>
+function swap(btn,url){document.getElementById('ppImg').src=url;document.querySelectorAll('.pp-thumbs button').forEach(function(b){b.classList.remove('on')});btn.classList.add('on');}
+(function(){var B=window.__BOOT__||{},S=B.settings||{};document.documentElement.setAttribute('data-theme',S.theme||'red-black');
+var n=S.storeName||'المتجر';document.getElementById('brandName').textContent=n;document.getElementById('footName').textContent=n;
+document.getElementById('announceText').textContent=S.announcement||'تسليم فوري للمنتجات الرقمية بعد تأكيد الدفع';
+document.getElementById('year').textContent=new Date().getFullYear();
+if(S.storeLogo){document.getElementById('brandLogo').innerHTML='<img src="'+S.storeLogo+'" alt="'+n+'">';}})();
+</script>
+</body>
+</html>

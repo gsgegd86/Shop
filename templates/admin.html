@@ -593,6 +593,18 @@
         <button onclick="switchAdminTab('files')" id="tabBtn-files" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-folder-open ml-1.5"></i> الملفات الرقمية
         </button>
+        <button onclick="switchAdminTab('reviews')" id="tabBtn-reviews" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-star ml-1.5"></i> التقييمات
+        </button>
+        <button onclick="switchAdminTab('carts')" id="tabBtn-carts" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-cart-arrow-down ml-1.5"></i> السلات المتروكة
+        </button>
+        <button onclick="switchAdminTab('notify')" id="tabBtn-notify" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-bell ml-1.5"></i> الإشعارات
+        </button>
+        <button onclick="switchAdminTab('content')" id="tabBtn-content" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-file-lines ml-1.5"></i> المحتوى والسيو
+        </button>
       </div>
 
       <!-- ==================== TAB 1: PRODUCTS MANAGEMENT (ADD / EDIT / DELETE + MULTI IMAGES) ==================== -->
@@ -1007,6 +1019,114 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
         </div>
       </div>
 
+      <!-- ==================== TAB: REVIEWS ==================== -->
+      <div id="adminTab-reviews" class="admin-tab-content hidden space-y-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-lg font-black"><i class="fa-solid fa-star text-amber-400 ml-1.5"></i> تقييمات العملاء</h3>
+              <p class="text-xs text-zinc-400">التقييمات بتظهر في صفحة المنتج وفي المودال. تقدر تخفي أي تقييم أو تحذفه.</p>
+            </div>
+            <button onclick="loadReviewsTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
+          </div>
+          <div id="adminReviewsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB: ABANDONED CARTS ==================== -->
+      <div id="adminTab-carts" class="admin-tab-content hidden space-y-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-lg font-black"><i class="fa-solid fa-cart-arrow-down text-theme-primary ml-1.5"></i> السلات المتروكة</h3>
+              <p class="text-xs text-zinc-400">عملاء حطوا منتجات في السلة ومكملوش. ابعتلهم تذكير على الإيميل بضغطة واحدة (لازم إعدادات الإشعارات تكون مفعّلة).</p>
+            </div>
+            <button onclick="loadCartsTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
+          </div>
+          <div id="adminCartsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB: NOTIFICATIONS ==================== -->
+      <div id="adminTab-notify" class="admin-tab-content hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+            <h3 class="text-lg font-black"><i class="fa-solid fa-envelope text-theme-primary ml-1.5"></i> إشعارات الإيميل</h3>
+            <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" id="notifyEmailEnabled" class="accent-rose-600 w-4 h-4"> تفعيل إشعارات الإيميل</label>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">المزوّد</label>
+                <select id="notifyEmailProvider" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white">
+                  <option value="smtp">SMTP (Gmail وغيره)</option><option value="resend">Resend API</option>
+                </select></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">إيميل استقبال الطلبات</label>
+                <input id="notifyEmailTo" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="you@gmail.com"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">SMTP Host</label>
+                <input id="notifyEmailHost" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="smtp.gmail.com"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">Port</label>
+                <input id="notifyEmailPort" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="587"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">SMTP User</label>
+                <input id="notifyEmailUser" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="you@gmail.com"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">App Password</label>
+                <input id="notifyEmailPass" dir="ltr" type="password" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="كلمة مرور التطبيقات"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">من (From)</label>
+                <input id="notifyEmailFrom" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="اسم متجرك <you@gmail.com>"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">Resend API Key</label>
+                <input id="notifyEmailKey" dir="ltr" type="password" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="re_..."></div>
+            </div>
+            <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" id="notifyBuyerEmails" class="accent-rose-600 w-4 h-4"> إرسال إيميلات للعملاء (تأكيد التسليم + تحديثات الطلب)</label>
+            <p class="text-[11px] text-zinc-500 leading-relaxed">لـ Gmail: فعّل التحقق بخطوتين واعمل "App Password" واستخدمها هنا. الباسورد العادي مش هينفع.</p>
+          </div>
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+            <h3 class="text-lg font-black"><i class="fa-brands fa-whatsapp text-emerald-400 ml-1.5"></i> واتساب + تيليجرام</h3>
+            <div class="bg-zinc-950 rounded-2xl p-4 space-y-3 border border-zinc-800">
+              <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" id="notifyWaEnabled" class="accent-rose-600 w-4 h-4"> تفعيل إشعارات واتساب (CallMeBot)</label>
+              <input id="notifyWaPhone" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white" placeholder="201012345678">
+              <input id="notifyWaKey" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white" placeholder="CallMeBot API Key">
+              <p class="text-[11px] text-zinc-500">ابعت "I allow callmebot to send me messages" على واتساب لرقم +34 644 51 95 23 وهتوصلك API Key.</p>
+            </div>
+            <div class="bg-zinc-950 rounded-2xl p-4 space-y-3 border border-zinc-800">
+              <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" id="notifyTgEnabled" class="accent-rose-600 w-4 h-4"> تفعيل إشعارات تيليجرام</label>
+              <input id="notifyTgToken" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white" placeholder="Bot Token من @BotFather">
+              <input id="notifyTgChat" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white" placeholder="Chat ID">
+            </div>
+            <div class="flex gap-2">
+              <button onclick="saveNotifyForm()" class="flex-1 py-3 rounded-2xl bg-theme-primary text-white font-black text-sm">حفظ إعدادات الإشعارات</button>
+              <button onclick="testNotify()" class="px-4 py-3 rounded-2xl bg-zinc-800 text-white font-bold text-sm">إرسال تجربة</button>
+            </div>
+            <div id="notifyLog" class="text-[11px] text-zinc-400 space-y-1 max-h-40 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB: CONTENT / SEO ==================== -->
+      <div id="adminTab-content" class="admin-tab-content hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-3">
+            <h3 class="text-lg font-black"><i class="fa-solid fa-scale-balanced text-theme-primary ml-1.5"></i> الصفحات القانونية</h3>
+            <p class="text-[11px] text-zinc-400">استخدم "## عنوان" للعناوين و"- " للنقاط. التعديلات بتظهر فوراً على /terms و/privacy و/refund.</p>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">الشروط والأحكام</label><textarea id="legalTerms" rows="7" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white leading-relaxed"></textarea></div>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">سياسة الخصوصية</label><textarea id="legalPrivacy" rows="7" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white leading-relaxed"></textarea></div>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">سياسة الاسترجاع</label><textarea id="legalRefund" rows="7" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white leading-relaxed"></textarea></div>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">تاريخ آخر تحديث</label><input id="legalUpdated" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="2026-11-28"></div>
+          </div>
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-3">
+            <h3 class="text-lg font-black"><i class="fa-solid fa-magnifying-glass-chart text-emerald-400 ml-1.5"></i> السيو والتواصل</h3>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">عنوان الموقع (Title)</label><input id="seoTitle" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="اسم متجرك | وصف قصير"></div>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">وصف الموقع (Description)</label><textarea id="seoDescription" rows="3" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white"></textarea></div>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">كلمات مفتاحية</label><input id="seoKeywords" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+            <div><label class="block text-xs font-bold text-zinc-400 mb-1">رابط صورة المشاركة (OG Image)</label><input id="seoOg" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="https://..."></div>
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-zinc-800">
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">واتساب الدعم</label><input id="ctWhats" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="201012345678"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">إيميل التواصل</label><input id="ctEmail" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="you@gmail.com"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">انستجرام</label><input id="ctInstagram" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">فيسبوك</label><input id="ctFacebook" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+              <div><label class="block text-xs font-bold text-zinc-400 mb-1">تيك توك</label><input id="ctTiktok" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+            </div>
+            <button onclick="saveContentForm()" class="w-full py-3 rounded-2xl bg-theme-primary text-white font-black text-sm mt-2">حفظ المحتوى والسيو</button>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -1241,8 +1361,10 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       if (!file) return;
       const out = await openCropper(file, { aspect: 1, outW: 400, lockAspect: true, title: 'قص اللوجو' });
       if (!out) return;
-      document.getElementById('settingStoreLogo').value = out;
-      settings.storeLogo = out;
+      let url = out;
+      if (out && out.startsWith('data:')) { try { url = await toFileUrl(out, 'logo-' + Date.now() + '.png'); } catch (e) { url = out; } }
+      document.getElementById('settingStoreLogo').value = url;
+      settings.storeLogo = url;
       persistAll();
       applyStoreSettings();
       showToast('تم رفع وتحديث لوجو المتجر بنجاح');
@@ -2003,6 +2125,10 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       if (tabName === 'products') renderAdminProducts();
       if (tabName === 'payments') loadPaymentsForm();
       if (tabName === 'files') loadAdminFiles();
+      if (tabName === 'reviews') loadReviewsTab();
+      if (tabName === 'carts') loadCartsTab();
+      if (tabName === 'notify') loadNotifyForm();
+      if (tabName === 'content') loadContentForm();
     }
 
     function updateAdminStats() {
@@ -2079,7 +2205,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       `).join('');
     }
 
-    function saveProduct(event) {
+    async function saveProduct(event) {
       event.preventDefault();
       const editId = document.getElementById('editProductId').value;
       const name = document.getElementById('prodName').value.trim();
@@ -2087,7 +2213,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       const oldPriceVal = document.getElementById('prodOldPrice').value;
       const oldPrice = oldPriceVal ? Number(oldPriceVal) : null;
       const category = document.getElementById('prodCategory').value.trim();
-      const mainImage = document.getElementById('prodMainImage').value.trim();
+      let mainImage = document.getElementById('prodMainImage').value.trim();
       const description = document.getElementById('prodDescription').value.trim();
       const type = document.getElementById('prodType').value || 'physical';
       const secretLink = document.getElementById('prodSecretLink').value.trim();
@@ -2103,6 +2229,18 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
 
       const featured = document.getElementById('prodFeatured').checked;
       const extra = { type, files: [...tempProductFiles], secretLink };
+      try {
+        if (mainImage.startsWith('data:')) {
+          mainImage = await toFileUrl(mainImage, 'product-' + Date.now() + '.jpg');
+          document.getElementById('prodMainImage').value = mainImage;
+        }
+        const fixed = [];
+        for (let i = 0; i < tempExtraImages.length; i++) {
+          const u = tempExtraImages[i];
+          fixed.push(u && u.startsWith('data:') ? await toFileUrl(u, 'extra-' + Date.now() + '-' + i + '.jpg') : u);
+        }
+        tempExtraImages = fixed;
+      } catch (e) { showToast('تعذر رفع الصور، جرب تاني', 'error'); return; }
 
       if (editId) {
         const idx = products.findIndex(p => p.id === editId);
@@ -2650,5 +2788,147 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
 
   </script>
 <button onclick="adminLogout()" style="position:fixed;bottom:14px;left:14px;z-index:60" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-black shadow-xl">تسجيل الخروج</button>
+
+  <!-- ==================== v5 ADMIN HELPERS ==================== -->
+  <script>
+  if (typeof escapeHtml !== 'function') {
+    window.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]); }); };
+  }
+  async function toFileUrl(dataUrl, name) {
+    const d = await adminFetch('/api/files', { method: 'POST', body: { name: name || ('img-' + Date.now() + '.jpg'), file: dataUrl } });
+    if (!d || !d.id) throw new Error('upload failed');
+    return '/img/' + d.id;
+  }
+
+  async function loadReviewsTab() {
+    const box = document.getElementById('adminReviewsList');
+    box.innerHTML = '<p class="text-xs text-zinc-500">جاري التحميل...</p>';
+    try {
+      const d = await adminFetch('/api/reviews');
+      const list = d.reviews || [];
+      if (!list.length) { box.innerHTML = '<p class="text-xs text-zinc-500">مفيش تقييمات لسه.</p>'; return; }
+      box.innerHTML = list.map(function (r) { return `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="text-amber-400 font-black text-sm">${'★'.repeat(r.stars || 0)}</span>
+              <b class="text-sm">${escapeHtml(r.name || 'عميل')}</b>
+              <span class="text-[11px] text-zinc-500">${escapeHtml(r.productName || '')}</span>
+              ${r.status === 'hidden' ? '<span class="text-[10px] bg-rose-950 text-rose-400 px-2 py-0.5 rounded-lg font-black">مخفي</span>' : ''}
+            </div>
+            <div class="flex gap-2">
+              <button onclick="setReviewStatus('${r.id}','${r.status === 'hidden' ? 'approved' : 'hidden'}')" class="text-[11px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-bold">${r.status === 'hidden' ? 'إظهار' : 'إخفاء'}</button>
+              <button onclick="delReview('${r.id}')" class="text-[11px] px-3 py-1.5 rounded-lg bg-rose-950 text-rose-400 hover:bg-rose-900 font-bold">حذف</button>
+            </div>
+          </div>
+          ${r.text ? `<p class="text-xs text-zinc-300 leading-relaxed">${escapeHtml(r.text)}</p>` : '<p class="text-xs text-zinc-600">بدون تعليق</p>'}
+        </div>`; }).join('');
+    } catch (e) { box.innerHTML = '<p class="text-xs text-rose-400">تعذر تحميل التقييمات</p>'; }
+  }
+  async function setReviewStatus(id, status) {
+    try { await adminFetch('/api/reviews/' + id, { method: 'PUT', body: { status: status } }); showToast('تم التحديث'); loadReviewsTab(); }
+    catch (e) { showToast('تعذر التحديث', 'error'); }
+  }
+  async function delReview(id) {
+    if (!confirm('حذف التقييم نهائياً؟')) return;
+    try { await adminFetch('/api/reviews/' + id, { method: 'DELETE' }); showToast('تم الحذف'); loadReviewsTab(); }
+    catch (e) { showToast('تعذر الحذف', 'error'); }
+  }
+
+  async function loadCartsTab() {
+    const box = document.getElementById('adminCartsList');
+    box.innerHTML = '<p class="text-xs text-zinc-500">جاري التحميل...</p>';
+    try {
+      const d = await adminFetch('/api/carts');
+      const list = d.carts || [];
+      if (!list.length) { box.innerHTML = '<p class="text-xs text-zinc-500">مفيش سلات متروكة دلوقتي 👌</p>'; return; }
+      box.innerHTML = list.map(function (c) { return `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div><b class="text-sm">${escapeHtml(c.name || 'عميل')}</b> <span class="text-[11px] text-zinc-500" dir="ltr">${escapeHtml(c.email || '')}</span></div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-black text-theme-primary">${(c.total || 0).toLocaleString()} ج.م</span>
+              <button onclick="remindCart('${c.uid}')" class="text-[11px] px-3 py-1.5 rounded-lg bg-theme-primary text-white font-black">تذكير</button>
+              <button onclick="delCart('${c.uid}')" class="text-[11px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-rose-900 font-bold">حذف</button>
+            </div>
+          </div>
+          <div class="text-[11px] text-zinc-400">${(c.items || []).map(function (i) { return escapeHtml(i.name) + ' ×' + i.qty; }).join(' • ')}</div>
+          <div class="text-[10px] text-zinc-600">آخر نشاط: ${new Date((c.updated || 0) * 1000).toLocaleString('ar-EG')}${c.reminded ? ' • تم التذكير ' + c.reminded + ' مرة' : ''}</div>
+        </div>`; }).join('');
+    } catch (e) { box.innerHTML = '<p class="text-xs text-rose-400">تعذر تحميل السلات</p>'; }
+  }
+  async function remindCart(uid) {
+    showToast('جاري إرسال التذكير...', 'info');
+    try { await adminFetch('/api/carts/' + uid + '/remind', { method: 'POST', body: {} }); showToast('تم إرسال التذكير على الإيميل ✓'); loadCartsTab(); }
+    catch (e) { showToast('تعذر الإرسال — تأكد من إعدادات الإشعارات', 'error'); }
+  }
+  async function delCart(uid) {
+    try { await adminFetch('/api/carts/' + uid, { method: 'DELETE' }); loadCartsTab(); } catch (e) { showToast('تعذر الحذف', 'error'); }
+  }
+
+  function loadNotifyForm() {
+    const n = settings.notify || {};
+    const em = n.email || {}, wa = n.whatsapp || {}, tg = n.telegram || {};
+    const set = function (id, v) { const el = document.getElementById(id); if (el) { if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; } };
+    set('notifyEmailEnabled', em.enabled); set('notifyEmailProvider', em.provider || 'smtp'); set('notifyEmailTo', em.to);
+    set('notifyEmailHost', em.host); set('notifyEmailPort', em.port); set('notifyEmailUser', em.user);
+    set('notifyEmailPass', em.pass); set('notifyEmailFrom', em.from); set('notifyEmailKey', em.apikey);
+    set('notifyBuyerEmails', n.buyerEmails !== false);
+    set('notifyWaEnabled', wa.enabled); set('notifyWaPhone', wa.phone); set('notifyWaKey', wa.apikey);
+    set('notifyTgEnabled', tg.enabled); set('notifyTgToken', tg.token); set('notifyTgChat', tg.chat);
+    loadNotifyLog();
+  }
+  async function saveNotifyForm() {
+    const val = function (id) { return (document.getElementById(id) || {}).value || ''; };
+    const chk = function (id) { return !!(document.getElementById(id) || {}).checked; };
+    settings.notify = {
+      email: { enabled: chk('notifyEmailEnabled'), provider: val('notifyEmailProvider') || 'smtp', to: val('notifyEmailTo').trim(),
+               host: val('notifyEmailHost').trim(), port: parseInt(val('notifyEmailPort')) || 587, user: val('notifyEmailUser').trim(),
+               pass: val('notifyEmailPass'), from: val('notifyEmailFrom').trim(), apikey: val('notifyEmailKey').trim() },
+      whatsapp: { enabled: chk('notifyWaEnabled'), phone: val('notifyWaPhone').trim(), apikey: val('notifyWaKey').trim() },
+      telegram: { enabled: chk('notifyTgEnabled'), token: val('notifyTgToken').trim(), chat: val('notifyTgChat').trim() },
+      buyerEmails: chk('notifyBuyerEmails')
+    };
+    persistAll();
+    await new Promise(function (r) { setTimeout(r, 800); });
+    showToast('تم حفظ إعدادات الإشعارات');
+  }
+  async function testNotify() {
+    showToast('جاري الإرسال...', 'info');
+    try {
+      const d = await adminFetch('/api/notify/test', { method: 'POST', body: {} });
+      const r = d.results || {};
+      showToast('إيميل: ' + (r.email || '-') + ' • واتساب: ' + (r.whatsapp || '-') + ' • تيليجرام: ' + (r.telegram || '-'), 'info');
+      loadNotifyLog();
+    } catch (e) { showToast('تعذر الإرسال', 'error'); }
+  }
+  async function loadNotifyLog() {
+    const box = document.getElementById('notifyLog'); if (!box) return;
+    try {
+      const d = await adminFetch('/api/notify/log');
+      const log = d.log || [];
+      box.innerHTML = log.length ? '<b class="text-zinc-300">آخر الإشعارات:</b>' + log.slice(0, 8).map(function (l) { return '<div>' + (l.ok ? '✅' : '❌') + ' ' + escapeHtml(l.channel) + ' — ' + escapeHtml(l.title) + (l.error ? ' (' + escapeHtml(l.error) + ')' : '') + '</div>'; }).join('') : '<span class="text-zinc-600">مفيش إشعارات مسجلة لسه.</span>';
+    } catch (e) {}
+  }
+
+  function loadContentForm() {
+    const L = settings.legal || {}, Se = settings.seo || {}, C = settings.contact || {};
+    const set = function (id, v) { const el = document.getElementById(id); if (el) el.value = v == null ? '' : v; };
+    set('legalTerms', L.terms); set('legalPrivacy', L.privacy); set('legalRefund', L.refund); set('legalUpdated', L.updated);
+    set('seoTitle', Se.title); set('seoDescription', Se.description); set('seoKeywords', Se.keywords); set('seoOg', Se.ogImage);
+    set('ctWhats', C.whatsapp); set('ctEmail', C.email); set('ctInstagram', C.instagram); set('ctFacebook', C.facebook); set('ctTiktok', C.tiktok);
+  }
+  async function saveContentForm() {
+    const val = function (id) { return ((document.getElementById(id) || {}).value || ''); };
+    settings.legal = Object.assign({}, settings.legal || {}, { terms: val('legalTerms'), privacy: val('legalPrivacy'), refund: val('legalRefund'), updated: val('legalUpdated').trim() });
+    settings.seo = Object.assign({}, settings.seo || {}, { title: val('seoTitle').trim(), description: val('seoDescription').trim(), keywords: val('seoKeywords').trim(), ogImage: val('seoOg').trim() });
+    settings.contact = Object.assign({}, settings.contact || {}, { whatsapp: val('ctWhats').trim(), email: val('ctEmail').trim(), instagram: val('ctInstagram').trim(), facebook: val('ctFacebook').trim(), tiktok: val('ctTiktok').trim() });
+    persistAll();
+    await new Promise(function (r) { setTimeout(r, 800); });
+    applyStoreSettings();
+    showToast('تم حفظ المحتوى والسيو');
+  }
+  </script>
+
 </body>
   </html>
