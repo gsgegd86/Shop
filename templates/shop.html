@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css?v=6">
+<link rel="stylesheet" href="/static/app.css?v=7">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Store","name":{{ settings.storeName|tojson }},"url":"{{ base }}/","description":{{ settings.seo.description|tojson }},"currenciesAccepted":"EGP","paymentAccepted":"Vodafone Cash, InstaPay, Crypto","areaServed":"EG"}
 </script>
@@ -231,6 +231,8 @@
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-headset"/></svg></span><b>دعم على واتساب</b><p>بتكلم شخص حقيقي وبيتابع طلبك لحد ما تستلم.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-refresh"/></svg></span><b>استبدال للملفات التالفة</b><p>لو الملف فيه مشكلة، بنستبدله أو نرجّع فلوسك.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-truck"/></svg></span><b>شحن لكل المحافظات</b><p>للمنتجات المادية، توصيل من 2 لـ 5 أيام عمل.</p></div>
+      <div class="feat"><span class="ic"><svg class="ico"><use href="#i-spark"/></svg></span><b>مساعد ذكي لكل منتج</b><p>بيشرحلك المنتج ويجاوب أسئلتك بالمصري قبل ما تشتري.</p></div>
+      <div class="feat"><span class="ic"><svg class="ico"><use href="#i-headset"/></svg></span><b>دعم مباشر على الموقع</b><p>ابعت رسالتك وهييجيلك الرد هنا في ثواني من غير ما تسيب الصفحة.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-card"/></svg></span><b>طرق دفع متعددة</b><p>فودافون كاش، انستاباي، وكريبتو USDT.</p></div>
     </div>
   </div>
@@ -275,6 +277,21 @@
       <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">إثبات الدفع بيبقى صورة ولا نص؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>الاتنين مقبولين: تقدر تكتب رقم العملية أو اسم المرسل، أو ترفع صورة التحويل، أو تعمل الاثنين مع بعض عشان المراجعة تكون أسرع.</p></div></div>
       <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">محتاج حساب عشان أشتري؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>أيوه، الحساب بيخليك تتابع طلباتك وتستلم روابط التحميل في أي وقت. التسجيل بياخد 30 ثانية وبإيميلك ورقم موبايلك.</p></div></div>
       <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">المنتجات المادية بتوصل إمتى؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>الشحن لكل المحافظات، ومدة التوصيل من 2 لـ 5 أيام عمل حسب المحافظة. هتتابع حالة الطلب من صفحة مشترياتي.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="stats-strip reveal">
+      <div><b id="stProducts">0</b><span>منتج متاح</span></div>
+      <div><b id="stCats">0</b><span>تصنيف</span></div>
+      <div><b>30</b><span>يوم صلاحية روابط التحميل</span></div>
+      <div><b>24/7</b><span>مساعد ذكي وطلبات أونلاين</span></div>
+    </div>
+    <div class="support-band reveal">
+      <div><h3>محتاج مساعدة قبل ما تشتري؟</h3><p>اسأل المساعد الذكي في صفحة أي منتج، أو افتح تذكرة دعم وهنرد عليك بسرعة.</p></div>
+      <a href="/support" class="btn btn-primary"><svg class="ico"><use href="#i-headset"/></svg> مركز الدعم</a>
     </div>
   </div>
 </section>
@@ -442,6 +459,7 @@ function applySettings(){
   const wa = (S.contact&&S.contact.whatsapp) ? String(S.contact.whatsapp).replace(/\D/g,'') : '';
   const waLink = wa ? 'https://wa.me/'+wa : '';
   $('ctaWhats').style.display = waLink ? '' : 'none';
+  try{ const ps=(BOOT.products||[]); $('stProducts').textContent=ps.length; $('stCats').textContent=new Set(ps.map(p=>p.category).filter(Boolean)).size||1; }catch(e){}
   if (waLink) $('ctaWhats').href = waLink;
   $('footWhats').href = waLink || '#'; $('footWhats').style.display = waLink ? '' : 'none';
   const mail = (S.contact&&S.contact.email)||'';

@@ -221,6 +221,8 @@ def headers(r):
     r.headers['X-Content-Type-Options'] = 'nosniff'
     r.headers['Referrer-Policy'] = 'same-origin'
     r.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    if request.path.startswith('/static/') and request.args.get('v'):
+        r.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
     if request.path.startswith('/api') or request.path.startswith('/dl') or (ADMIN_PATH and request.path.startswith('/' + ADMIN_PATH)):
         r.headers['Cache-Control'] = 'no-store'
         r.headers['X-Robots-Tag'] = 'noindex, nofollow'
@@ -1345,7 +1347,8 @@ def product_facts(p):
 AI_SYS = ('أنت مساعد متجر بيشرح المنتجات بالعامية المصرية البسيطة والودودة. '
           'اعتمد فقط على بيانات المنتج المكتوبة تحت. ممنوع تخترع مواصفات أو مميزات أو أسعار مش مذكورة. '
           'لو السؤال إجابته مش في البيانات قول بصراحة إنك مش متأكد وانصح العميل يتواصل مع الدعم المباشر. '
-          'خلي الرد قصير ومفيد.')
+          'ممنوع تذكر أي طريقة تسليم أو دفع أو سياسة أو ضمان أو وقت مش مكتوبة صراحة في البيانات. '
+          'لو معلومة مش مكتوبة قول "مش متأكد، كلم الدعم المباشر". خلي الرد قصير ومفيد.')
 
 
 def ai_explain(p):

@@ -15,7 +15,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2309090b'/><path d='M56 18 34 56h16l-6 26 24-40H52z' fill='%23e11d48'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css?v=6">
+<link rel="stylesheet" href="/static/app.css?v=7">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Product","name":{{ p.name|tojson }},"description":{{ (p.description or p.name)|tojson }},
 {% if p.mainImage %}"image":[{{ p.mainImage|tojson }}],{% endif %}
@@ -79,7 +79,7 @@
           <li><svg class="ico"><use href="#i-check"/></svg> استبدال فوري لو الملف فيه مشكلة</li>
         </ul>
       </div>
-      <div class="pp-actions">
+      <div class="pp-actions" id="buyActions">
         <a href="/?add={{ p.id }}" class="btn btn-primary"><svg class="ico"><use href="#i-bag"/></svg> أضف للسلة واشتري</a>
         <button type="button" class="btn btn-dark" onclick="openSupport()"><svg class="ico"><use href="#i-wa"/></svg> دعم مباشر</button>
       </div>
@@ -162,6 +162,14 @@ function openSupport(){document.getElementById('supPanel').classList.add('open')
 function closeSupport(){document.getElementById('supPanel').classList.remove('open');clearInterval(supTimer);supTimer=null}
 async function supSend(){var i=document.getElementById('supInput'),t=i.value.trim();if(!t)return;i.value='';
 try{var r=await fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tid:tid,text:t,name:document.getElementById('supName').value,contact:document.getElementById('supContact').value,page:location.pathname})});var d=await r.json();if(!r.ok){addMsg(document.getElementById('supMsgs'),'a',d.error||'حصلت مشكلة');return}supPoll()}catch(e){addMsg(document.getElementById('supMsgs'),'a','حصلت مشكلة في الاتصال')}}
+</script>
+<div class="buy-bar" id="buyBar"><div><small>{{ p.name }}</small><b>{{ '{:,.0f}'.format(p.price|float) }} ج.م</b></div><a href="/?add={{ p.id }}" class="btn btn-primary">اشتري الآن</a></div>
+<script>
+(function(){var a=document.getElementById('buyActions'),b=document.getElementById('buyBar');if(!a||!('IntersectionObserver' in window))return;
+new IntersectionObserver(function(e){b.classList.toggle('show',!e[0].isIntersecting&&e[0].boundingClientRect.top<0)}).observe(a);
+var els=document.querySelectorAll('.pp-box,.ai-box,.rev-sec,.grid-products .p-card,.trust-row');els.forEach(function(x){x.classList.add('reveal')});
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -6% 0px'});els.forEach(function(x){io.observe(x)});
+var img=document.getElementById('ppImg');if(img){img.style.opacity=0;img.style.transition='opacity .6s';var ok=function(){img.style.opacity=1};if(img.complete)ok();else img.onload=ok;img.onerror=ok}})();
 </script>
 </body>
 </html>
