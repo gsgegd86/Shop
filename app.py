@@ -94,7 +94,7 @@ def current_user():
     return u
 
 def public_user(u):
-    return {'name': u['name'], 'email': u['email'], 'phone': u.get('phone', ''), 'address': u.get('address', '')} if u else None
+    return {'id': u.get('id'), 'name': u['name'], 'email': u['email'], 'phone': u.get('phone', ''), 'address': u.get('address', '')} if u else None
 
 def boot_json(extra=None):
     d = {'settings': kv_get('settings'), 'products': kv_get('products'), 'user': public_user(current_user())}
@@ -189,9 +189,41 @@ def admin_entry():
     time.sleep(1)
     return jsonify(error='كلمة المرور غير صحيحة'), 401
 
+@app.post('/api/rate')
+def rate_product():
+    if limited('rate:' + ip(), 30, 3600):
+        return jsonify(error='محاولات كثيرة، حاول لاحقاً'), 429
+    user = current_user()
+    if not user:
+        return jsonify(error='سجّل دخول الأول عشان تقيّم', login=True), 401
+    d = request.get_json(silent=True) or {}
+    pid = clean(d.get('productId'), 80)
+    try:
+        stars = int(d.get('stars'))
+    except Exception:
+        stars = 0
+    if stars < 1 or stars > 5:
+        return jsonify(error='التقييم من 1 إلى 5 نجوم'), 400
+    products = kv_get('products') or []
+    p = next((x for x in products if x.get('id') == pid), None)
+    if not p:
+        return jsonify(error='المنتج غير موجود'), 404
+    ratings = p.setdefault('ratings', [])
+    uid = user['id']
+    for r in ratings:
+        if r.get('userId') == uid:
+            r['stars'] = stars; r['name'] = user['name']; r['ts'] = time.time()
+            break
+    else:
+        ratings.append({'userId': uid, 'name': user['name'], 'stars': stars, 'ts': time.time()})
+    kv_set('products', products)
+    cnt = len(ratings)
+    avg = round(sum(int(r.get('stars', 0)) for r in ratings) / cnt, 1)
+    return jsonify(ok=True, avg=avg, count=cnt)
+
 @app.get('/api/state')
 def state():
-    return jsonify({'settings': kv_get('settings'), 'products': kv_get('products')})
+    return jsonify({'settings': kv_get('settings'), 'products': kv_get('products'), 'user': public_user(current_user())})
 
 @app.get('/healthz')
 def health():

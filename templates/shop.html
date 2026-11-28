@@ -183,6 +183,26 @@
       background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
       background-size: 24px 24px;
     }
+
+    /* Product card hover lift */
+    .product-card {
+      transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s;
+    }
+    .product-card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 22px 44px -18px rgba(9,9,11,.28);
+    }
+
+    /* Scroll reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(26px);
+      transition: opacity .55s ease, transform .55s cubic-bezier(.2,.8,.2,1);
+    }
+    .reveal.revealed {
+      opacity: 1;
+      transform: none;
+    }
   </style>
 <script>window.__BOOT__ = {{ boot|safe }};</script>
 </head>
@@ -320,27 +340,37 @@
           </div>
         </div>
 
-        <!-- Hero Visual Showcase Card -->
+        <!-- Hero Visual Showcase Card (rotating featured products) -->
         <div class="lg:col-span-5 relative">
-          <div class="relative rounded-3xl bg-gradient-to-br from-zinc-900 to-black p-5 border border-white/15 shadow-2xl">
-            <div class="absolute -top-4 -left-4 bg-theme-primary text-white text-xs font-black px-4 py-2 rounded-2xl shadow-theme rotate-[-4deg]">
-              خصومات تصل إلى 35%
+          <div id="heroCard" class="relative rounded-3xl bg-gradient-to-br from-zinc-900 to-black p-5 border border-white/15 shadow-2xl" style="touch-action:pan-y">
+            <div class="absolute -top-4 -left-4 bg-theme-primary text-white text-xs font-black px-4 py-2 rounded-2xl shadow-theme rotate-[-4deg] z-10">
+              منتجات مميزة
             </div>
-            <img 
-              src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80" 
-              onerror="this.src='https://placehold.co/600x450/09090b/ffffff?text=Premium+Collection'"
-              alt="منتج مميز" 
-              class="w-full h-64 sm:h-80 object-cover rounded-2xl mb-4"
-            />
+            <div class="overflow-hidden rounded-2xl mb-4 cursor-pointer" onclick="heroGo()">
+              <img 
+                id="heroImg"
+                src="" 
+                onerror="this.src='https://placehold.co/600x450/09090b/ffffff?text=Premium+Collection'"
+                alt="منتج مميز" 
+                class="w-full h-64 sm:h-80 object-cover transition-all duration-500"
+              />
+            </div>
             <div class="flex items-center justify-between gap-3">
-              <div>
-                <span class="text-xs text-theme-primary font-bold">الأكثر مبيعاً هذا الأسبوع</span>
-                <h3 class="text-lg font-extrabold text-white">سماعة الرأس الاحترافية Pro X</h3>
+              <div class="min-w-0">
+                <span id="heroRating" class="text-xs text-theme-primary font-bold block mb-0.5"></span>
+                <h3 id="heroName" class="text-lg font-extrabold text-white truncate"></h3>
+                <div id="heroPrice" class="text-base font-black text-white mt-0.5"></div>
               </div>
-              <a href="#productsSection" class="w-11 h-11 rounded-2xl bg-white text-zinc-950 hover:bg-theme-primary hover:text-white flex items-center justify-center transition-colors">
-                <i class="fa-solid fa-arrow-left"></i>
-              </a>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="heroSlide(1)" aria-label="السابق" class="w-10 h-10 rounded-2xl bg-white/10 hover:bg-theme-primary text-white flex items-center justify-center transition-colors active:scale-90">
+                  <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                <button type="button" onclick="heroSlide(-1)" aria-label="التالي" class="w-10 h-10 rounded-2xl bg-white text-zinc-950 hover:bg-theme-primary hover:text-white flex items-center justify-center transition-colors active:scale-90">
+                  <i class="fa-solid fa-arrow-left"></i>
+                </button>
+              </div>
             </div>
+            <div id="heroDots" class="flex items-center justify-center gap-1.5 mt-4"></div>
           </div>
         </div>
 
@@ -673,6 +703,7 @@
       renderProducts();
       updateCartUI();
       updateWishlistUI();
+      initHero();
     });
 
     let pushTimer = null;
@@ -712,7 +743,7 @@
         const d = await r.json();
         if (d.settings) settings = { ...DEFAULT_SETTINGS, ...d.settings };
         if (Array.isArray(d.products)) products = d.products;
-        applyStoreSettings(); renderCategories(); renderProducts(); updateCartUI(); updateWishlistUI();
+        applyStoreSettings(); renderCategories(); renderProducts(); updateCartUI(); updateWishlistUI(); renderHero();
       } catch (e) {}
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !IS_ADMIN) refreshFromServer(); });
@@ -872,40 +903,126 @@
       renderProducts();
     }
 
-    function renderProducts() {
-      let filtered = products.filter(p => {
-        const matchesCat = activeCategory === 'الكل' || p.category === activeCategory;
-        const matchesSearch = p.name.toLowerCase().includes(searchQuery) || 
-                              p.description.toLowerCase().includes(searchQuery) ||
-                              p.category.toLowerCase().includes(searchQuery);
-        return matchesCat && matchesSearch;
-      });
-
-      if (sortBy === 'price-asc') {
-        filtered.sort((a, b) => a.price - b.price);
-      } else if (sortBy === 'price-desc') {
-        filtered.sort((a, b) => b.price - a.price);
+    // ==================== RATINGS HELPERS ====================
+    function productRating(p) {
+      const r = p.ratings || [];
+      if (!r.length) return { avg: 0, count: 0 };
+      return { avg: r.reduce((a, b) => a + (Number(b.stars) || 0), 0) / r.length, count: r.length };
+    }
+    function starsHtml(avg, size) {
+      size = size || 'text-xs';
+      let h = '';
+      for (let i = 1; i <= 5; i++) {
+        const full = avg >= i - 0.5;
+        h += `<i class="${full ? 'fa-solid text-amber-400' : 'fa-regular text-zinc-300'} fa-star ${size}"></i>`;
       }
-
-      const grid = document.getElementById('productsGrid');
-      const emptyState = document.getElementById('emptyProductsState');
-
-      if (filtered.length === 0) {
-        grid.innerHTML = '';
-        emptyState.classList.remove('hidden');
+      return h;
+    }
+    async function submitRating(productId, stars) {
+      if (!(BOOT.user)) {
+        showToast('سجّل دخول الأول عشان تقيّم المنتج', 'error');
+        setTimeout(() => { window.location.href = '/login?next=/'; }, 900);
         return;
       }
+      try {
+        const r = await fetch('/api/rate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ productId, stars })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { showToast(d.error || 'تعذر حفظ التقييم', 'error'); return; }
+        const p = products.find(x => x.id === productId);
+        if (p) {
+          const rs = p.ratings || (p.ratings = []);
+          const ex = rs.find(x => x.userId === BOOT.user.id);
+          if (ex) { ex.stars = stars; ex.ts = Date.now() / 1000; }
+          else rs.push({ userId: BOOT.user.id, name: BOOT.user.name, stars, ts: Date.now() / 1000 });
+        }
+        showToast('شكراً! تم حفظ تقييمك');
+        renderProducts();
+        openProductModal(productId);
+      } catch (e) { showToast('تعذر حفظ التقييم', 'error'); }
+    }
 
-      emptyState.classList.add('hidden');
-      grid.innerHTML = filtered.map(product => {
-        const isLiked = wishlist.includes(product.id);
-        const discount = product.oldPrice && product.oldPrice > product.price
-          ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
-          : 0;
-        const extraCount = product.extraImages ? product.extraImages.length : 0;
+    // ==================== ROTATING HERO SHOWCASE ====================
+    let heroIdx = 0, heroTimer = null;
+    function heroProducts() {
+      const f = products.filter(p => p.featured);
+      return (f.length ? f : products).slice(0, 6);
+    }
+    function renderHero() {
+      const card = document.getElementById('heroCard');
+      if (!card) return;
+      const list = heroProducts();
+      if (!list.length) { card.style.display = 'none'; return; }
+      card.style.display = '';
+      heroIdx = ((heroIdx % list.length) + list.length) % list.length;
+      const p = list[heroIdx];
+      const rt = productRating(p);
+      const img = document.getElementById('heroImg');
+      img.style.opacity = '0';
+      img.style.transform = 'translateX(-28px) scale(1.04)';
+      setTimeout(() => {
+        img.src = p.mainImage;
+        img.alt = p.name;
+        document.getElementById('heroName').textContent = p.name;
+        document.getElementById('heroPrice').innerHTML = `${p.price.toLocaleString()} ج.م` + (p.oldPrice ? ` <span class="text-xs text-zinc-400 line-through font-bold">${p.oldPrice.toLocaleString()} ج.م</span>` : '');
+        document.getElementById('heroRating').innerHTML = rt.count ? `${starsHtml(rt.avg, 'text-[11px]')} <span class="text-zinc-300">${rt.avg.toFixed(1)} (${rt.count})</span>` : 'منتج مميز';
+        img.style.opacity = '1';
+        img.style.transform = 'translateX(0) scale(1)';
+      }, 220);
+      document.getElementById('heroDots').innerHTML = list.map((_, i) =>
+        `<button type="button" onclick="heroJump(${i})" aria-label="منتج ${i + 1}" class="rounded-full transition-all duration-300 ${i === heroIdx ? 'bg-theme-primary w-5 h-2' : 'bg-white/30 hover:bg-white/60 w-2 h-2'}"></button>`
+      ).join('');
+    }
+    function heroSlide(d) { heroIdx += d; renderHero(); restartHeroTimer(); }
+    function heroJump(i) { heroIdx = i; renderHero(); restartHeroTimer(); }
+    function heroGo() { const list = heroProducts(); if (list[heroIdx]) openProductModal(list[heroIdx].id); }
+    function restartHeroTimer() {
+      clearInterval(heroTimer);
+      heroTimer = setInterval(() => { heroIdx++; renderHero(); }, 4500);
+    }
+    function initHero() {
+      renderHero();
+      restartHeroTimer();
+      const card = document.getElementById('heroCard');
+      if (card) {
+        let tx = null;
+        card.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+        card.addEventListener('touchend', e => {
+          if (tx === null) return;
+          const dx = e.changedTouches[0].clientX - tx;
+          if (Math.abs(dx) > 40) heroSlide(dx > 0 ? 1 : -1);
+          tx = null;
+        }, { passive: true });
+      }
+    }
 
-        return `
-          <article class="product-card bg-white rounded-3xl border border-zinc-200 overflow-hidden flex flex-col justify-between group">
+    // ==================== SCROLL REVEAL ====================
+    const revealObs = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('revealed'); revealObs.unobserve(e.target); }
+      });
+    }, { threshold: 0.08 });
+    function observeReveals() {
+      document.querySelectorAll('.reveal:not(.revealed)').forEach((el, i) => {
+        el.style.transitionDelay = ((i % 3) * 80) + 'ms';
+        revealObs.observe(el);
+      });
+    }
+
+    function productCardHtml(product) {
+      const isLiked = wishlist.includes(product.id);
+      const discount = product.oldPrice && product.oldPrice > product.price
+        ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
+        : 0;
+      const extraCount = product.extraImages ? product.extraImages.length : 0;
+      const rt = productRating(product);
+
+      return `
+          <article class="product-card reveal bg-white rounded-3xl border border-zinc-200 overflow-hidden flex flex-col justify-between group">
             <div>
               <!-- Image Wrapper -->
               <div class="relative aspect-[4/3] bg-zinc-100 overflow-hidden cursor-pointer" onclick="openProductModal('${product.id}')">
@@ -957,6 +1074,10 @@
                 <p class="text-xs text-zinc-500 mt-1.5 line-clamp-2 leading-relaxed">
                   ${product.description}
                 </p>
+                <div class="flex items-center gap-1.5 mt-2">
+                  ${starsHtml(rt.avg)}
+                  <span class="text-[11px] text-zinc-500 font-bold">${rt.count ? rt.avg.toFixed(1) + ' (' + rt.count + ' تقييم)' : 'لا تقييمات بعد'}</span>
+                </div>
               </div>
             </div>
 
@@ -984,7 +1105,54 @@
             </div>
           </article>
         `;
-      }).join('');
+    }
+
+    function renderProducts() {
+      let filtered = products.filter(p => {
+        const matchesCat = activeCategory === 'الكل' || p.category === activeCategory;
+        const matchesSearch = p.name.toLowerCase().includes(searchQuery) ||
+                              p.description.toLowerCase().includes(searchQuery) ||
+                              p.category.toLowerCase().includes(searchQuery);
+        return matchesCat && matchesSearch;
+      });
+
+      if (sortBy === 'price-asc') {
+        filtered.sort((a, b) => a.price - b.price);
+      } else if (sortBy === 'price-desc') {
+        filtered.sort((a, b) => b.price - a.price);
+      }
+
+      const grid = document.getElementById('productsGrid');
+      const emptyState = document.getElementById('emptyProductsState');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // Organized sections: default view groups products under category headings
+      if (activeCategory === 'الكل' && !searchQuery && sortBy === 'featured') {
+        const cats = [...new Set(filtered.map(p => p.category))];
+        grid.innerHTML = cats.map(cat => {
+          const items = filtered.filter(p => p.category === cat);
+          return `
+            <div class="col-span-full mt-4 first:mt-0">
+              <h3 class="text-xl sm:text-2xl font-black text-zinc-950 flex items-center gap-2.5">
+                <span class="w-1.5 h-7 rounded-full bg-theme-primary inline-block"></span>
+                <span>${cat}</span>
+                <span class="text-xs font-bold text-zinc-400">${items.length} منتجات</span>
+              </h3>
+            </div>
+            ${items.map(productCardHtml).join('')}
+          `;
+        }).join('');
+      } else {
+        grid.innerHTML = filtered.map(productCardHtml).join('');
+      }
+      observeReveals();
     }
 
     // ==================== INTERACTIVE ANIMATION 1: FLY TO CART ====================
@@ -1197,6 +1365,33 @@
                 ${product.description}
               </p>
             </div>
+
+            <!-- Ratings -->
+            ${(() => {
+              const rt = productRating(product);
+              const myRating = (BOOT.user && (product.ratings || []).find(r => r.userId === BOOT.user.id))?.stars || 0;
+              const recent = [...(product.ratings || [])].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 5);
+              return `
+            <div class="bg-amber-50/60 p-4 rounded-2xl border border-amber-200/60 space-y-2.5">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                  ${starsHtml(rt.avg, 'text-sm')}
+                  <span class="text-xs font-black text-zinc-700">${rt.count ? rt.avg.toFixed(1) + ' من 5 (' + rt.count + ' تقييم)' : 'لا تقييمات بعد، كن أول من يقيّم'}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-black text-zinc-700">قيّم المنتج:</span>
+                <div class="flex items-center gap-1" dir="ltr">
+                  ${[1, 2, 3, 4, 5].map(i => `<button type="button" onclick="submitRating('${product.id}', ${i})" class="text-2xl transition-transform hover:scale-125 active:scale-95" title="${i} نجوم"><i class="${i <= myRating ? 'fa-solid text-amber-400' : 'fa-regular text-zinc-400'} fa-star"></i></button>`).join('')}
+                </div>
+                ${myRating ? `<span class="text-[11px] text-emerald-600 font-bold">تقييمك ${myRating} نجوم</span>` : ''}
+              </div>
+              ${recent.length ? `
+              <div class="pt-2 border-t border-amber-200/60 space-y-1.5 max-h-28 overflow-y-auto">
+                ${recent.map(r => `<div class="flex items-center justify-between text-[11px]"><span class="font-bold text-zinc-700">${esc(r.name || 'عميل')}</span><span>${starsHtml(Number(r.stars) || 0, 'text-[10px]')}</span></div>`).join('')}
+              </div>` : ''}
+            </div>`;
+            })()}
 
             <!-- Quantity & Action Buttons -->
             <div class="flex flex-wrap items-center gap-3 pt-2">

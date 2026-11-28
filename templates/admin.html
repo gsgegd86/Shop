@@ -629,6 +629,11 @@
                 <input type="text" id="prodCategory" required placeholder="إلكترونيات، أزياء، ساعات، إكسسوارات..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
               </div>
 
+              <label class="flex items-center gap-2.5 bg-zinc-950 p-3 rounded-2xl border border-zinc-800 cursor-pointer">
+                <input type="checkbox" id="prodFeatured" class="w-4 h-4 accent-rose-600" />
+                <span class="text-xs font-bold text-zinc-300">منتج مميز: يظهر في الواجهة المتحركة أعلى الصفحة الرئيسية</span>
+              </label>
+
               <!-- Main Product Image (Upload or URL) -->
               <div class="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800 space-y-2.5">
                 <label class="block text-xs font-bold text-zinc-300">الصورة الرئيسية للمنتج *</label>
@@ -2008,6 +2013,8 @@
         return;
       }
 
+      const featured = document.getElementById('prodFeatured').checked;
+
       if (editId) {
         const idx = products.findIndex(p => p.id === editId);
         if (idx !== -1) {
@@ -2019,7 +2026,8 @@
             category,
             mainImage,
             extraImages: [...tempExtraImages],
-            description
+            description,
+            featured
           };
           showToast('تم تعديل بيانات وصور المنتج بنجاح');
         }
@@ -2032,7 +2040,8 @@
           category,
           mainImage,
           extraImages: [...tempExtraImages],
-          description
+          description,
+          featured
         };
         products.unshift(newProduct);
         showToast('تمت إضافة المنتج الجديد إلى المتجر بنجاح');
@@ -2057,6 +2066,7 @@
       document.getElementById('prodCategory').value = p.category;
       document.getElementById('prodMainImage').value = p.mainImage;
       document.getElementById('prodDescription').value = p.description;
+      document.getElementById('prodFeatured').checked = !!p.featured;
 
       previewMainImage(p.mainImage);
       tempExtraImages = p.extraImages ? [...p.extraImages] : [];
@@ -2079,6 +2089,17 @@
       document.getElementById('productFormTitle').innerHTML = `<i class="fa-solid fa-plus-circle text-theme-primary"></i> <span>إضافة منتج جديد</span>`;
       document.getElementById('productSubmitBtnText').textContent = 'حفظ ونشر المنتج في المتجر';
       document.getElementById('cancelEditProductBtn').classList.add('hidden');
+    }
+
+    function clearProductRatings(productId) {
+      const p = products.find(prod => prod.id === productId);
+      if (!p) return;
+      if (!confirm('مسح كل تقييمات هذا المنتج؟')) return;
+      p.ratings = [];
+      persistAll();
+      renderAdminProducts();
+      renderProducts();
+      showToast('تم مسح تقييمات المنتج');
     }
 
     function deleteProduct(productId) {
@@ -2109,9 +2130,11 @@
               <div class="flex items-center gap-2">
                 <span class="text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-zinc-300 font-bold">${p.category}</span>
                 ${p.extraImages && p.extraImages.length ? `<span class="text-[11px] text-theme-primary font-bold">+${p.extraImages.length} صور تفاصيل</span>` : ''}
+                ${p.featured ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-black">مميز ★</span>` : ''}
               </div>
               <h4 class="font-bold text-sm text-white mt-1">${p.name}</h4>
               <div class="text-xs font-black text-theme-primary mt-0.5">${p.price.toLocaleString()} ج.م</div>
+              <div class="text-[11px] text-amber-400 font-bold mt-0.5">${(p.ratings || []).length ? '★ ' + ((p.ratings || []).reduce((a, r) => a + (Number(r.stars) || 0), 0) / (p.ratings || []).length).toFixed(1) + ' (' + (p.ratings || []).length + ' تقييم)' : 'بدون تقييمات'}</div>
             </div>
           </div>
 
@@ -2124,6 +2147,11 @@
               <i class="fa-solid fa-trash"></i>
               <span>حذف</span>
             </button>
+            ${(p.ratings || []).length ? `
+            <button onclick="clearProductRatings('${p.id}')" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 text-white text-xs font-bold transition-colors flex items-center gap-1.5" title="مسح كل تقييمات المنتج">
+              <i class="fa-solid fa-star-half-stroke"></i>
+              <span>مسح التقييمات</span>
+            </button>` : ''}
           </div>
         </div>
       `).join('');
