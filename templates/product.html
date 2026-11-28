@@ -171,6 +171,6 @@ var els=document.querySelectorAll('.pp-box,.ai-box,.rev-sec,.grid-products .p-ca
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -6% 0px'});els.forEach(function(x){io.observe(x)});
 var img=document.getElementById('ppImg');if(img){img.style.opacity=0;img.style.transition='opacity .6s';var ok=function(){img.style.opacity=1};if(img.complete)ok();else img.onload=ok;img.onerror=ok}})();
 </script>
-<script src="/static/admin-entry.js?v=1" defer></script>
+<script src="/static/admin-entry.js?v=2" defer></script>
 </body>
 </html>
