@@ -225,6 +225,12 @@
       <!-- Action Buttons: Admin, Wishlist, Cart -->
       <div class="flex items-center gap-2 sm:gap-3">
 
+        <!-- Account Button -->
+        <a id="navAccountBtn" href="/login?next=/" class="relative p-2.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-all active:scale-95 text-sm font-bold flex items-center gap-2" title="حسابي">
+          <i class="fa-solid fa-user text-theme-primary text-base"></i>
+          <span id="navAccountText" class="hidden sm:inline">دخول</span>
+        </a>
+
         <!-- Wishlist Button -->
         <button 
           id="navWishlistBtn"
@@ -458,6 +464,17 @@
       <div class="flex-1 overflow-y-auto p-5 space-y-6">
         <div id="cartItemsList" class="space-y-3">
           <!-- Cart items rendered here -->
+        </div>
+
+        <!-- Login required box -->
+        <div id="loginRequiredBox" class="hidden bg-zinc-50 p-5 rounded-2xl border border-zinc-200 text-center space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-theme-primary text-white flex items-center justify-center text-xl"><i class="fa-solid fa-lock"></i></div>
+          <h4 class="font-black text-zinc-950 text-sm">لازم حساب عشان تكمل الطلب</h4>
+          <p class="text-xs text-zinc-500">سلتك محفوظة، سجّل دخول أو أنشئ حساب وارجع كمّل.</p>
+          <div class="flex gap-2">
+            <a href="/login?next=/" class="flex-1 py-3 rounded-2xl bg-theme-primary text-white font-black text-sm">تسجيل الدخول</a>
+            <a href="/signup?next=/" class="flex-1 py-3 rounded-2xl bg-zinc-950 text-white font-black text-sm">حساب جديد</a>
+          </div>
         </div>
 
         <!-- Checkout Form (Shown when cart has items) -->
@@ -1276,11 +1293,13 @@
           </div>
         `;
         checkoutForm.classList.add('hidden');
+        document.getElementById('loginRequiredBox').classList.add('hidden');
         document.getElementById('cartTotalAmount').textContent = '0 ج.م';
         return;
       }
 
-      checkoutForm.classList.remove('hidden');
+      checkoutForm.classList.toggle('hidden', !BOOT.user);
+      document.getElementById('loginRequiredBox').classList.toggle('hidden', !!BOOT.user);
       listEl.innerHTML = cart.map(item => {
         const product = products.find(p => p.id === item.productId);
         if (!product) return '';
@@ -1385,11 +1404,12 @@
           body: JSON.stringify({ customerName: customerName0, phone: phone0, address: address0, items: cart.map(c => ({ productId: c.productId, qty: c.qty })) })
         });
         const d = await r.json().catch(() => ({}));
+        if (r.status === 401) { showToast('سجّل دخول الأول عشان تكمل الطلب', 'error'); setTimeout(() => location.href = '/login?next=/', 1200); orderSending = false; return; }
         if (!r.ok) { showToast(d.error || 'تعذر إرسال الطلب، حاول مرة أخرى', 'error'); orderSending = false; return; }
         cart = [];
         persistAll();
         updateCartUI();
-        document.getElementById('checkoutForm').reset();
+        document.getElementById('checkoutForm').reset(); prefillCheckout();
         toggleDrawer('cartDrawer', false);
         showToast(`تم استلام طلبك رقم ${d.id} بنجاح! سنتواصل معك قريباً`);
       } catch (e) {
@@ -1442,5 +1462,43 @@
     }
 
   </script>
+<!-- Hidden admin entry (5 taps on logo) -->
+<div id="adminEntry" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px">
+  <form onsubmit="adminEntrySubmit(event)" style="background:#121215;border:1px solid #27272a;border-radius:24px;padding:28px;width:100%;max-width:340px;text-align:center;color:#fff">
+    <div style="width:52px;height:52px;margin:0 auto 12px;border-radius:18px;background:#e11d48;display:flex;align-items:center;justify-content:center"><i class="fa-solid fa-shield-halved"></i></div>
+    <h3 style="margin:0 0 4px;font-weight:900">دخول الإدارة</h3>
+    <input id="adminEntryPw" type="password" autocomplete="current-password" placeholder="كلمة المرور" required style="width:100%;box-sizing:border-box;padding:12px;border-radius:14px;border:1px solid #3f3f46;background:#09090b;color:#fff;margin:14px 0 8px;text-align:center;font:inherit">
+    <div id="adminEntryErr" style="color:#fb7185;font-size:12px;min-height:16px;margin-bottom:8px"></div>
+    <div style="display:flex;gap:8px"><button type="submit" style="flex:1;padding:12px;border:0;border-radius:14px;background:#e11d48;color:#fff;font-weight:900;cursor:pointer;font:inherit;font-weight:900">دخول</button><button type="button" onclick="document.getElementById('adminEntry').style.display='none'" style="padding:12px 16px;border:1px solid #3f3f46;border-radius:14px;background:none;color:#a1a1aa;cursor:pointer;font:inherit">إلغاء</button></div>
+  </form>
+</div>
+<script>
+(function(){
+  var u = (window.__BOOT__ || {}).user;
+  var a = document.getElementById('navAccountBtn'), t = document.getElementById('navAccountText');
+  if (u) { a.removeAttribute('href'); a.style.cursor='pointer'; t.textContent = (u.name || '').split(' ')[0]; a.title='تسجيل الخروج'; a.onclick = async function(){ if(confirm('تسجيل الخروج؟')){ await fetch('/api/logout',{method:'POST'}); location.reload(); } }; }
+  var n = 0, last = 0, el = document.getElementById('brandLogoContainer');
+  el.addEventListener('click', function(){
+    var now = Date.now(); n = (now - last < 1500) ? n + 1 : 1; last = now;
+    if (n >= 5) { n = 0; var m = document.getElementById('adminEntry'); m.style.display = 'flex'; document.getElementById('adminEntryPw').focus(); }
+  });
+})();
+async function adminEntrySubmit(e){
+  e.preventDefault();
+  var er = document.getElementById('adminEntryErr'); er.textContent = '';
+  try {
+    var r = await fetch('/api/admin-entry', {method:'POST', headers:{'Content-Type':'application/json','X-Requested-With':'shop'}, body: JSON.stringify({password: document.getElementById('adminEntryPw').value}), credentials:'same-origin'});
+    var d = await r.json().catch(function(){return {}});
+    if (r.ok && d.url) { location.href = d.url; return; }
+    er.textContent = r.status === 404 ? 'غير متاح' : (d.error || 'خطأ');
+  } catch (x) { er.textContent = 'تعذر الاتصال'; }
+}
+function prefillCheckout(){
+  var u = (window.__BOOT__ || {}).user; if (!u) return;
+  var f = {custName:u.name, custPhone:u.phone, custAddress:u.address};
+  for (var k in f) { var i = document.getElementById(k); if (i && !i.value) i.value = f[k] || ''; }
+}
+prefillCheckout();
+</script>
 </body>
 </html>
