@@ -364,6 +364,27 @@
   </div>
   <div class="drawer-body" id="cartBody">
     <div id="cartItems"></div>
+    <div id="cartExtras" style="display:none;margin-top:16px;border-top:1px dashed var(--line);padding-top:14px">
+      <div class="field" style="margin-bottom:10px">
+        <label>كود الخصم</label>
+        <div style="display:flex;gap:8px">
+          <input id="couponInput" placeholder="اكتب الكود هنا" style="flex:1" maxlength="40" autocomplete="off">
+          <button type="button" class="btn btn-dark" style="padding:0 16px" onclick="applyCoupon()">تطبيق</button>
+        </div>
+        <div id="couponMsg" style="font-size:11.5px;margin-top:6px;font-weight:800"></div>
+      </div>
+      <div id="pointsBox" style="display:none;background:rgba(225,29,72,.06);border:1px solid rgba(225,29,72,.22);border-radius:14px;padding:11px;margin-bottom:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="font-size:12px;font-weight:800">🎁 نقاطك: <b id="ptsBalance">0</b> نقطة</div>
+          <label class="check" style="margin:0"><input type="checkbox" id="usePoints" onchange="togglePoints(this.checked)"><span style="font-size:12px">استخدمها</span></label>
+        </div>
+        <div id="ptsRow" style="display:none;margin-top:8px">
+          <input id="ptsInput" type="number" min="0" step="10" value="0" oninput="setPoints(this.value)" style="width:100%">
+          <div id="ptsHint" style="font-size:11px;color:var(--ink-3);margin-top:4px"></div>
+        </div>
+      </div>
+      <div id="discountLines" style="display:none;flex-direction:column;gap:5px;font-size:12.5px"></div>
+    </div>
     <div id="loginBox" style="display:none;text-align:center;padding:18px;border:1px dashed var(--line);border-radius:16px">
       <svg class="ico" style="font-size:26px;color:var(--primary)"><use href="#i-user"/></svg>
       <h4 style="font-size:14px;font-weight:900;margin:8px 0 4px">لازم حساب عشان تكمل</h4>
@@ -391,6 +412,7 @@
     </form>
   </div>
   <div class="drawer-foot" id="cartFoot">
+    <div id="discountFoot" style="display:none;flex-direction:column;gap:5px;margin-bottom:8px;font-size:12.5px"></div>
     <div class="sum-row"><span>الشحن</span><span id="shipVal">مجاني</span></div>
     <div class="sum-total"><span>الإجمالي</span><b id="cartTotal">0 ج.م</b></div>
   </div>
@@ -423,6 +445,10 @@ const RSUM = BOOT.reviews || {};
 const USER = BOOT.user || null;
 const cart = readLS('nova_cart', []);
 const wish = readLS('nova_wishlist', []);
+let COUPON = readLS('nova_coupon', '');
+let USE_POINTS = 0;
+let QUOTE = null;
+let PTS = {balance:0, pointValue:0, minRedeem:1};
 let cat = 'الكل', q = '', sort = 'featured';
 
 function readLS(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } }
@@ -667,11 +693,92 @@ function renderCart(){
     $('checkoutForm').style.display = USER ? '' : 'none';
     if (USER) { renderPayments(); toggleAddress(); }
   }
+  const has = cart.length > 0;
+  $('cartExtras').style.display = has ? '' : 'none';
+  if (has){
+    if ($('couponInput') && document.activeElement !== $('couponInput')) $('couponInput').value = COUPON || '';
+    loadPoints();
+    refreshQuote();
+  }
   const ship = shippingCost();
   $('shipVal').textContent = ship ? money(ship) : 'مجاني';
-  $('cartTotal').textContent = money(cartTotal() + ship);
+  $('cartTotal').textContent = money(QUOTE && QUOTE.ok ? QUOTE.total : cartTotal() + ship);
   updateBadges();
 }
+
+/* ---------- coupons, points, quote ---------- */
+function discountRows(q){
+  const rows = [];
+  if (!q || !q.ok) return rows;
+  const p = q.pricing || {};
+  if (p.qtyDiscount > 0) rows.push(['خصم الكمية', '-' + money(p.qtyDiscount)]);
+  (p.bundles || []).forEach(b => rows.push(['باقة ' + (b.name || ''), '-' + money(b.amount)]));
+  if ((p.coupon || {}).amount > 0) rows.push(['كود ' + p.coupon.code, '-' + money(p.coupon.amount)]);
+  if ((p.points || {}).amount > 0) rows.push(['نقاط الولاء (' + p.points.used + ')', '-' + money(p.points.amount)]);
+  return rows;
+}
+function paintQuote(){
+  const q = QUOTE;
+  if (!q || !q.ok) return;
+  const rows = discountRows(q);
+  const html = rows.map(r => '<div style="display:flex;justify-content:space-between;color:#16a34a;font-weight:800"><span>' + esc(r[0]) + '</span><span>' + r[1] + '</span></div>').join('');
+  const dl = $('discountLines'), df = $('discountFoot');
+  if (dl){ dl.innerHTML = html; dl.style.display = rows.length ? 'flex' : 'none'; }
+  if (df){ df.innerHTML = html; df.style.display = rows.length ? 'flex' : 'none'; }
+  $('shipVal').textContent = q.shipping ? money(q.shipping) : 'مجاني';
+  $('cartTotal').textContent = money(q.total);
+  if ($('couponMsg')){
+    if (q.couponError){ $('couponMsg').textContent = q.couponError; $('couponMsg').style.color = '#ef4444'; }
+    else if ((q.pricing.coupon || {}).amount > 0){ $('couponMsg').textContent = 'تم تطبيق الكود ✓'; $('couponMsg').style.color = '#16a34a'; }
+    else { $('couponMsg').textContent = ''; }
+  }
+}
+function refreshQuote(){
+  if (!cart.length){ QUOTE = null; return; }
+  clearTimeout(refreshQuote._t);
+  refreshQuote._t = setTimeout(async () => {
+    try{
+      const r = await fetch('/api/cart/quote', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body: JSON.stringify({items: cart, coupon: COUPON, points: USE_POINTS})});
+      const q = await r.json();
+      if (q && q.ok){ QUOTE = q; paintQuote(); }
+    }catch(e){}
+  }, 140);
+}
+async function loadPoints(){
+  if (!USER) return;
+  try{
+    const r = await fetch('/api/loyalty', {credentials:'same-origin'});
+    if (!r.ok) return;
+    const d = await r.json();
+    PTS = d;
+    $('ptsBalance').textContent = d.balance || 0;
+    $('pointsBox').style.display = (d.enabled && (d.balance || 0) >= (d.minRedeem || 1)) ? '' : 'none';
+    $('ptsHint').textContent = 'قيمة النقطة ' + (d.pointValue || 0) + ' ج.م — أقل استبدال ' + (d.minRedeem || 1) + ' نقطة';
+    $('ptsInput').max = Math.max(0, d.balance || 0);
+  }catch(e){}
+}
+function togglePoints(on){
+  $('ptsRow').style.display = on ? '' : 'none';
+  if (on){
+    const max = Math.max(0, PTS.balance || 0);
+    const pv = PTS.pointValue || 1;
+    const sub = (QUOTE && QUOTE.pricing ? QUOTE.pricing.subtotal : cartTotal());
+    const suggested = Math.max(0, Math.min(max, Math.floor(sub / pv)));
+    $('ptsInput').value = suggested;
+    setPoints(suggested);
+  } else { setPoints(0); }
+}
+function setPoints(v){
+  USE_POINTS = Math.max(0, parseInt(v || 0, 10) || 0);
+  refreshQuote();
+}
+function applyCoupon(){
+  COUPON = (($('couponInput') || {}).value || '').trim().toUpperCase();
+  saveLS('nova_coupon', COUPON);
+  refreshQuote();
+}
+function clearCoupon(){ COUPON = ''; saveLS('nova_coupon', ''); if ($('couponInput')) $('couponInput').value = ''; refreshQuote(); }
+window.applyCoupon = applyCoupon; window.clearCoupon = clearCoupon; window.togglePoints = togglePoints; window.setPoints = setPoints;
 function toggleAddress(){
   const t = typesInCart();
   const needAddr = t.has('physical');
@@ -747,6 +854,7 @@ async function submitOrder(e){
     customerName: $('custName').value.trim(), phone: $('custPhone').value.trim(),
     address: $('custAddress').value.trim(), governorate: $('custGov').value,
     paymentMethod: method, serviceNotes: $('custNotes').value.trim(), deliveryChannel: $('custDch').value, deliveryContact: $('custDcontact').value.trim(),
+    coupon: COUPON || '', points: USE_POINTS || 0,
     items: cart.map(it=>({productId:it.productId, qty:it.qty}))
   };
   btn.disabled = true; btn.style.opacity=.7; btn.innerHTML = 'جاري إنشاء الطلب...';
@@ -755,14 +863,103 @@ async function submitOrder(e){
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'حصل خطأ، جرب تاني');
     cart.length = 0; saveLS('nova_cart', cart); updateBadges();
-    toast('تم إنشاء الطلب ' + d.id + ' — كمّل الدفع من مشترياتي', 'ok');
-    setTimeout(()=>{ location.href = '/my?new=' + encodeURIComponent(d.id); }, 900);
+    QUOTE = null; USE_POINTS = 0; COUPON = ''; saveLS('nova_coupon', '');
+    btn.disabled = false; btn.style.opacity=1; btn.innerHTML = '<svg class="ico"><use href="#i-check"/></svg> تأكيد الطلب';
+    if (d.pay_url){ toast('جاري تحويلك لصفحة الدفع الآمنة...', 'ok'); setTimeout(()=>{ location.href = d.pay_url; }, 700); return; }
+    if (method === 'nowpayments'){ toast(d.pay_error || 'تعذر فتح صفحة الدفع، جرّب من صفحة مشترياتي', 'err'); setTimeout(()=>{ location.href = '/my?new=' + encodeURIComponent(d.id); }, 1200); return; }
+    showProofStep(d, method);
   }catch(err){
     toast(err.message || 'تعذر إنشاء الطلب', 'err');
     btn.disabled = false; btn.style.opacity=1; btn.innerHTML = '<svg class="ico"><use href="#i-check"/></svg> تأكيد الطلب';
   }
 }
 window.submitOrder = submitOrder;
+
+/* ---------- transfer proof right after checkout ---------- */
+function compressProof(file, cb){
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = () => {
+    const max = 1400; let w = img.width, h = img.height;
+    if (Math.max(w,h) > max){ const r = max / Math.max(w,h); w = Math.round(w*r); h = Math.round(h*r); }
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    cb(cv.toDataURL('image/jpeg', 0.82));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); cb(null); };
+  img.src = url;
+}
+function showProofStep(order, method){
+  const pay = (S.payments || {})[method] || {};
+  const old = document.getElementById('proofStep'); if (old) old.remove();
+  const host = document.createElement('div');
+  host.id = 'proofStep';
+  host.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(8,8,10,.72);display:flex;align-items:flex-end;justify-content:center;direction:rtl;font-family:inherit';
+  host.innerHTML = '<div style="background:#fff;color:#18181b;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px;max-height:92vh;overflow:auto">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:16px;font-weight:900">تم إنشاء الطلب ' + esc(order.id) + ' ✅</b><button type="button" onclick="document.getElementById(\'proofStep\').remove()" style="font-size:24px;line-height:1;color:#71717a;background:none;border:0">×</button></div>'
+    + '<p style="font-size:12.5px;color:#52525b;line-height:1.9;margin:0 0 14px">حوّل <b>' + money(order.total) + '</b> على ' + esc(pay.title || method) + (pay.number ? ' — <span dir="ltr" style="font-weight:900;user-select:all">' + esc(pay.number) + '</span>' : '') + '، وبعدها ارفع إثبات الدفع هنا عشان نراجعه ونفعّل التسليم.</p>'
+    + '<div style="display:flex;flex-direction:column;gap:10px">'
+    + '<input id="proofSender" placeholder="' + (method === 'crypto' ? 'رقم العملية (Transaction Hash)' : 'اسم أو رقم اللي حوّلت منه') + '" style="padding:12px;border:1px solid #d4d4d8;border-radius:12px;font:inherit;font-size:13px">'
+    + '<textarea id="proofNote" rows="2" placeholder="أي تفاصيل إضافية (وقت التحويل، آخر 4 أرقام...) — اختياري" style="padding:12px;border:1px solid #d4d4d8;border-radius:12px;font:inherit;font-size:13px"></textarea>'
+    + '<label style="display:block;text-align:center;border:1px dashed #d4d4d8;border-radius:12px;padding:11px;font-size:12.5px;font-weight:800;color:#3f3f46;cursor:pointer">📷 إرفاق صورة الإيصال<input type="file" accept="image/*" id="proofFile" style="display:none" onchange="var n=document.getElementById(\'proofFileName\');n.textContent=this.files[0]?this.files[0].name:\'\'"></label>'
+    + '<div id="proofFileName" style="font-size:11px;color:#16a34a;font-weight:800;text-align:center"></div>'
+    + '<button type="button" onclick="sendProofStep(\'' + esc(order.id) + '\',\'' + esc(method) + '\')" style="background:#e11d48;color:#fff;border:0;border-radius:14px;padding:13px;font:inherit;font-weight:900;font-size:14px">إرسال إثبات الدفع</button>'
+    + '<a href="/my?new=' + encodeURIComponent(order.id) + '" style="text-align:center;font-size:12px;color:#71717a;font-weight:800;padding:4px">لاحقاً — أرفعه من صفحة مشترياتي</a>'
+    + '</div></div>';
+  document.body.appendChild(host);
+}
+async function sendProofStep(oid, method){
+  const sender = (($('proofSender') || {}).value || '').trim();
+  const note = (($('proofNote') || {}).value || '').trim();
+  const input = $('proofFile');
+  const file = input && input.files[0];
+  if (!sender && !note && !file){ toast('اكتب رقم العملية أو ارفع صورة الإيصال', 'err'); return; }
+  const body = {sender: sender, note: note};
+  if (method === 'crypto' && sender){ body.txn = sender; body.sender = ''; }
+  const send = async (dataUrl) => {
+    if (dataUrl) body.image = dataUrl;
+    try{
+      const r = await fetch('/api/orders/' + oid + '/receipt', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body: JSON.stringify(body)});
+      const d = await r.json().catch(()=>({}));
+      if (!r.ok){ toast(d.error || 'تعذر إرسال الإثبات', 'err'); return; }
+      toast('وصلنا إثباتك، بنراجع الدفع ونفعّل طلبك ✓', 'ok');
+      setTimeout(()=>{ location.href = '/my?new=' + encodeURIComponent(oid); }, 800);
+    }catch(e){ toast('تعذر إرسال الإثبات', 'err'); }
+  };
+  if (file){ toast('جاري تجهيز الصورة...'); compressProof(file, (d)=>{ if(!d){ toast('تعذر قراءة الصورة', 'err'); return; } send(d); }); }
+  else send(null);
+}
+window.sendProofStep = sendProofStep;
+
+/* ---------- bundles & quantity offers ---------- */
+function offersHtml(p){
+  let h = '';
+  const rules = (BOOT.qtyRules || []).filter(r => r.scope === 'all' || (r.scope === 'product' && r.target === p.id) || (r.scope === 'category' && r.target === p.category));
+  rules.sort((a,b) => a.minQty - b.minQty);
+  if (rules.length){
+    const best = rules[rules.length-1];
+    h += '<div style="display:flex;gap:8px;align-items:center;background:rgba(225,29,72,.07);border:1px solid rgba(225,29,72,.22);border-radius:12px;padding:9px 11px;font-size:12px;font-weight:800;margin-top:10px">🎁 اشترِ ' + best.minQty + ' أو أكثر ووفّر ' + best.percent + '%</div>';
+  }
+  const bs = (BOOT.bundles || []).filter(b => (b.items || []).some(i => i.productId === p.id));
+  bs.forEach(b => {
+    h += '<div style="border:1px dashed var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b style="font-size:12.5px">📦 ' + esc(b.name) + '</b><div style="font-size:11px;color:var(--ink-3);margin-top:3px">' + (b.items || []).map(i => { const pp = byId(i.productId); return esc(pp ? pp.name : '') + ' ×' + i.qty; }).join(' + ') + '</div></div><div style="text-align:center;flex:none"><div style="font-size:12px;font-weight:900;color:var(--primary)">' + money(b.price) + '</div><button type="button" class="btn btn-dark" style="padding:6px 10px;font-size:11px;margin-top:4px" onclick="addBundle(\'' + esc(b.id) + '\');closeModal()">أضف الباقة</button></div></div>';
+  });
+  return h;
+}
+function addBundle(id){
+  const b = (BOOT.bundles || []).find(x => x.id === id); if (!b) return;
+  (b.items || []).forEach(it => {
+    const p = byId(it.productId); if (!p) return;
+    const q = Math.max(1, parseInt(it.qty || 1, 10) || 1);
+    const found = cart.find(x => x.productId === p.id);
+    if (found) found.qty = Math.min(99, found.qty + q); else cart.push({productId: p.id, qty: q});
+  });
+  saveCart();
+  toast('تمت إضافة الباقة للسلة', 'ok');
+  setTimeout(() => openDrawer('cartDrawer'), 400);
+}
+window.addBundle = addBundle;
 
 /* ---------- drawers / modal ---------- */
 function openDrawer(id){
@@ -798,6 +995,7 @@ function openModal(id){
     + '<h3>'+esc(p.name)+'</h3>'
     + '<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-3);font-weight:700">'+starsHtml(r.avg,13)+'<span>'+(r.count? r.avg+' من '+r.count+' تقييم':'لسه مفيش تقييمات')+'</span></div>'
     + '<div class="pm-price"><b>'+money(p.price)+'</b>'+(p.oldPrice&&p.oldPrice>p.price?'<s>'+money(p.oldPrice)+'</s><span style="background:var(--primary-soft);color:var(--primary);font-size:11px;font-weight:900;padding:4px 9px;border-radius:8px">وفّر '+off+'%</span>':'')+'</div>'
+    + offersHtml(p)
     + '<p class="pm-desc">'+esc(p.description||'منتج مختار بعناية من متجرنا.')+'</p>'
     + '<ul class="pm-list">'+feats.map(f=>'<li>'+ico('check')+esc(f)+'</li>').join('')+'</ul>'
     + '<div class="pm-actions"><button class="btn btn-primary" style="flex:1" onclick="quickAdd(\''+esc(p.id)+'\');closeModal()">'+ico('bag')+' أضف للسلة</button>'
@@ -915,11 +1113,32 @@ function init(){
     hc.addEventListener('mousemove', e=>{ const r = hc.getBoundingClientRect(); const x = (e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5; hc.style.transform = 'perspective(900px) rotateY('+(x*7)+'deg) rotateX('+(-y*7)+'deg)'; });
     hc.addEventListener('mouseleave', ()=>{ hc.style.transform=''; });
   }
-  // ?add=pid
+  // ?add=pid , ?cart= (recovery link) , ?bundle= , ?code=
   const params = new URLSearchParams(location.search);
   const add = params.get('add');
   if (add && byId(add)) setTimeout(()=>{ addToCart(add,1); }, 500);
   if (params.get('cat')) setCat(params.get('cat'));
+  const codeParam = params.get('code');
+  if (codeParam){ COUPON = codeParam.trim().toUpperCase(); saveLS('nova_coupon', COUPON); }
+  const rc = params.get('cart');
+  if (rc){
+    try{
+      let b64 = rc.replace(/-/g,'+').replace(/_/g,'/');
+      while (b64.length % 4) b64 += '=';
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const arr = JSON.parse(new TextDecoder().decode(bytes));
+      (arr || []).forEach(x => {
+        const p = byId(x.p); if (!p) return;
+        const q = Math.max(1, Math.min(99, parseInt(x.q || 1, 10) || 1));
+        const found = cart.find(it => it.productId === p.id);
+        if (found) found.qty = Math.min(99, found.qty + q); else cart.push({productId: p.id, qty: q});
+      });
+      saveLS('nova_cart', cart); updateBadges();
+      setTimeout(()=>openDrawer('cartDrawer'), 500);
+    }catch(e){}
+  }
+  const bid = params.get('bundle');
+  if (bid) setTimeout(()=>addBundle(bid), 600);
   observeReveals();
 }
 document.addEventListener('DOMContentLoaded', init);

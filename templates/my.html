@@ -50,6 +50,18 @@
     </section>
 
     <h1 class="text-xl font-black text-zinc-950 flex items-center gap-2"><i class="fa-solid fa-bag-shopping text-rose-600"></i> مشترياتي وطلباتي</h1>
+
+    <section id="loyaltyCard" class="card p-5 hidden">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-zinc-500">نقاط الولاء</div>
+          <div class="text-2xl font-black text-rose-600"><span id="ptsBal">0</span> نقطة</div>
+          <div class="text-[11px] text-zinc-500 mt-1" id="ptsWorth"></div>
+        </div>
+        <div class="text-4xl">🎁</div>
+      </div>
+      <p class="text-[11px] text-zinc-500 mt-3 leading-relaxed">بتكسب نقاط على كل طلب مدفوع، وتقدر تحوّلها لخصم عند إتمام الطلب من السلة.</p>
+    </section>
     <div id="ordersList" class="space-y-4">
       <div class="card p-10 text-center text-zinc-400 text-sm font-bold">جاري التحميل...</div>
     </div>
@@ -86,6 +98,7 @@
       ORDERS = d.orders || []; METHODS = d.methods || {};
       renderNotifs(d.notifs || []);
       renderOrders();
+      loadLoyalty();
       fetch('/api/notifs/read', { method: 'POST', credentials: 'same-origin' });
     }
 
@@ -141,10 +154,22 @@
                 <span class="font-black text-zinc-950">${(it.price * it.qty).toLocaleString()} ج.م</span>
               </div>`).join('')}
             ${o.shipping ? `<div class="flex justify-between text-xs text-zinc-500 px-3"><span>الشحن</span><span class="font-black">${o.shipping.toLocaleString()} ج.م</span></div>` : ''}
+            ${o.pricing && o.pricing.qtyDiscount ? `<div class="flex justify-between text-xs text-emerald-600 px-3"><span>خصم الكمية</span><span class="font-black">-${o.pricing.qtyDiscount.toLocaleString()} ج.م</span></div>` : ''}
+            ${o.pricing && o.pricing.bundleDiscount ? `<div class="flex justify-between text-xs text-emerald-600 px-3"><span>خصم الباقة</span><span class="font-black">-${o.pricing.bundleDiscount.toLocaleString()} ج.م</span></div>` : ''}
+            ${o.pricing && o.pricing.coupon && o.pricing.coupon.amount ? `<div class="flex justify-between text-xs text-emerald-600 px-3"><span>كود ${esc(o.pricing.coupon.code)}</span><span class="font-black">-${o.pricing.coupon.amount.toLocaleString()} ج.م</span></div>` : ''}
+            ${o.pricing && o.pricing.points && o.pricing.points.amount ? `<div class="flex justify-between text-xs text-emerald-600 px-3"><span>نقاط ولاء (${o.pricing.points.used})</span><span class="font-black">-${o.pricing.points.amount.toLocaleString()} ج.م</span></div>` : ''}
+            ${o.pointsEarned ? `<div class="text-[11px] text-amber-600 font-bold px-3">🎁 كسبت ${o.pointsEarned} نقطة من الطلب ده</div>` : ''}
             <div class="flex justify-between font-black text-zinc-950 px-3 pt-1"><span>الإجمالي</span><span class="text-rose-600">${o.total.toLocaleString()} ج.م</span></div>
           </div>
 
           <div class="text-xs font-bold text-zinc-500">طريقة الدفع: <span class="text-zinc-800">${METHOD_NAMES[o.paymentMethod] || esc(o.paymentMethod || '')}</span></div>
+
+          ${canPay && o.paymentMethod === 'nowpayments' ? `
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-sm">
+            <p class="font-black text-amber-900 flex items-center gap-1.5"><i class="fa-solid fa-coins"></i> دفع كريبتو عبر NOWPayments</p>
+            ${o.npInvoiceUrl ? `<a href="${esc(o.npInvoiceUrl)}" target="_blank" rel="noopener" class="inline-block bg-zinc-950 hover:bg-rose-600 text-white text-xs font-black px-4 py-2.5 rounded-xl transition-colors">افتح صفحة الدفع واختار العملة</a>` : '<p class="text-xs text-zinc-600">رابط الدفع بيتجهز — حدّث الصفحة بعد لحظة.</p>'}
+            <p class="text-[11px] text-zinc-600 leading-relaxed">هتلاقي العنوان والمبلغ في صفحة الدفع. أول ما الشبكة تأكد التحويل الطلب بيتعلم مدفوع تلقائياً وروابط التحميل بتظهر هنا.</p>
+          </div>` : ''}
 
           ${canPay && m ? `
           <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-sm">
@@ -217,6 +242,19 @@
           </details>` : ''}
         </div>`;
       }).join('');
+    }
+
+    async function loadLoyalty() {
+      try {
+        const r = await fetch('/api/loyalty', { credentials: 'same-origin' });
+        if (!r.ok) return;
+        const d = await r.json();
+        const card = document.getElementById('loyaltyCard');
+        if (!card) return;
+        card.classList.remove('hidden');
+        document.getElementById('ptsBal').textContent = (d.balance || 0).toLocaleString();
+        document.getElementById('ptsWorth').textContent = 'قيمتها ' + (d.value || 0) + ' ج.م — أقل استبدال ' + (d.minRedeem || 1) + ' نقطة';
+      } catch (e) {}
     }
 
     function compressImage(file, cb) {

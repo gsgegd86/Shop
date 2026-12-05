@@ -605,6 +605,9 @@
         <button onclick="switchAdminTab('carts')" id="tabBtn-carts" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-cart-arrow-down ml-1.5"></i> السلات المتروكة
         </button>
+        <button onclick="switchAdminTab('addons')" id="tabBtn-addons" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-wand-magic-sparkles ml-1.5"></i> الإضافات
+        </button>
         <button onclick="switchAdminTab('notify')" id="tabBtn-notify" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-bell ml-1.5"></i> الإشعارات
         </button>
@@ -1001,6 +1004,16 @@
                 <textarea id="payTonInst" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
               </div>
             </div>
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="font-black flex items-center gap-2"><i class="fa-solid fa-coins text-amber-400"></i> NOWPayments (دفع كريبتو تلقائي)</span>
+                <input type="checkbox" id="payNowOn" class="w-5 h-5 accent-rose-600" />
+              </label>
+              <p class="text-[11px] text-zinc-400 leading-relaxed">بتفتح للعميل صفحة دفع آمنة فيها العنوان والمبلغ، وأول ما الشبكة تأكد التحويل الطلب بيتعلم مدفوع تلقائياً وبيتبعت التسليم — من غير ما تضغط أي حاجة.</p>
+              <div id="payNowStatus" class="text-[11px] font-bold"></div>
+              <p class="text-[10px] text-zinc-500 leading-relaxed" dir="ltr">ENV: NOWPAYMENTS_API_KEY · NOWPAYMENTS_IPN_SECRET</p>
+            </div>
           </div>
 
           <div class="space-y-5">
@@ -1110,6 +1123,150 @@
             <button onclick="loadCartsTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
           </div>
           <div id="adminCartsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB: ADD-ONS (v9) ==================== -->
+      <div id="adminTab-addons" class="admin-tab-content hidden space-y-4">
+        <div class="flex flex-wrap gap-2 bg-zinc-900 p-2 rounded-2xl border border-zinc-800">
+          <button onclick="showAddonPane('delivery')" id="addonBtn-delivery" class="addon-tab-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-theme-primary text-white transition-all"><i class="fa-solid fa-bolt ml-1.5"></i> تسليم تلقائي</button>
+          <button onclick="showAddonPane('coupons')" id="addonBtn-coupons" class="addon-tab-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm text-zinc-400 hover:text-white transition-all"><i class="fa-solid fa-tag ml-1.5"></i> أكواد خصم</button>
+          <button onclick="showAddonPane('bundles')" id="addonBtn-bundles" class="addon-tab-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm text-zinc-400 hover:text-white transition-all"><i class="fa-solid fa-layer-group ml-1.5"></i> باقات وخصم كمية</button>
+          <button onclick="showAddonPane('loyalty')" id="addonBtn-loyalty" class="addon-tab-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm text-zinc-400 hover:text-white transition-all"><i class="fa-solid fa-gift ml-1.5"></i> نقاط ولاء</button>
+          <button onclick="showAddonPane('recovery')" id="addonBtn-recovery" class="addon-tab-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm text-zinc-400 hover:text-white transition-all"><i class="fa-solid fa-cart-arrow-down ml-1.5"></i> استرجاع السلة</button>
+        </div>
+
+        <!-- ---------- auto delivery ---------- -->
+        <div id="addonPane-delivery" class="addon-pane space-y-4">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <h3 class="text-lg font-black"><i class="fa-solid fa-bolt text-theme-primary ml-1.5"></i> التسليم التلقائي بعد تأكيد الدفع</h3>
+                <p class="text-xs text-zinc-400 leading-relaxed max-w-2xl mt-1">أول ما تضغط "قبول الدفع" على طلب، النظام بيصدر رابط تحميل محمي لكل منتج رقمي ويظهر في صفحة "مشترياتي" عند العميل، ولو إيميل المتجر متظبط بيتبعت على بريده كمان. مفيش حاجة بتتسلم قبل تأكيدك للدفع.</p>
+              </div>
+              <label class="flex items-center gap-2 text-xs font-bold shrink-0"><input type="checkbox" id="addonDeliveryEnabled" class="accent-rose-600 w-4 h-4" onchange="saveAddonToggle('delivery','enabled',this.checked)"> مفعّل</label>
+            </div>
+            <div id="addonMailStatus" class="text-xs leading-relaxed"></div>
+            <div class="flex items-center justify-between pt-1">
+              <b class="text-sm">آخر عمليات التسليم</b>
+              <button onclick="loadAddonsTab()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
+            </div>
+            <div id="addonDeliveries" class="space-y-2"></div>
+            <div class="pt-3 border-t border-zinc-800 space-y-2">
+              <b class="text-sm">طلبات مدفوعة محتاجة تسليم يدوي</b>
+              <div id="addonManualDeliveries" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------- coupons ---------- -->
+        <div id="addonPane-coupons" class="addon-pane hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3 h-fit">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black"><i class="fa-solid fa-tag text-theme-primary ml-1.5"></i> كود خصم جديد</h3>
+                <label class="flex items-center gap-1.5 text-[11px] font-bold"><input type="checkbox" id="addonCouponsEnabled" class="accent-rose-600 w-3.5 h-3.5" onchange="saveAddonToggle('coupons','enabled',this.checked)"> الكوبونات مفعّلة</label>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">الكود</label><input id="cpnCode" dir="ltr" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="SAVE10"></div>
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">نسبة الخصم %</label><input id="cpnPercent" type="number" min="1" max="100" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="10"></div>
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">أقصى خصم (ج.م)</label><input id="cpnCap" type="number" min="0" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="اختياري"></div>
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">حد الاستخدام</label><input id="cpnLimit" type="number" min="0" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="0 = مفتوح"></div>
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">من تاريخ</label><input id="cpnStart" type="date" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">إلى تاريخ</label><input id="cpnEnd" type="date" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+              </div>
+              <button onclick="saveCoupon()" class="w-full py-2.5 rounded-xl bg-theme-primary hover:opacity-90 text-white font-black text-sm">حفظ الكود</button>
+              <p class="text-[11px] text-zinc-500 leading-relaxed">الخصم بيتحسب على إجمالي المنتجات قبل الشحن، والعميل بيكتبه في السلة أو عند إتمام الطلب ويظهر كسطر خصم لوحده.</p>
+            </div>
+            <div class="lg:col-span-7 bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <div class="flex items-center justify-between"><h3 class="text-lg font-black">الأكواد الحالية</h3><span id="cpnCount" class="text-xs text-zinc-400"></span></div>
+              <div id="addonCoupons" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------- bundles + quantity ---------- -->
+        <div id="addonPane-bundles" class="addon-pane hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3 h-fit">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black"><i class="fa-solid fa-sort-amount-up text-theme-primary ml-1.5"></i> خصم الكمية</h3>
+                <label class="flex items-center gap-1.5 text-[11px] font-bold"><input type="checkbox" id="addonQtyEnabled" class="accent-rose-600 w-3.5 h-3.5" onchange="saveAddonToggle('qty','enabled',this.checked)"> مفعّل</label>
+              </div>
+              <p class="text-[11px] text-zinc-500 leading-relaxed">مثال: "اشتري 3 من نفس المنتج ووفّر 10%". الخصم بيظهر على صفحة المنتج وفي السلة.</p>
+              <div class="space-y-3">
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">يطبق على</label>
+                  <select id="qrScope" onchange="qrScopeChange()" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white">
+                    <option value="all">كل المنتجات</option><option value="category">قسم معيّن</option><option value="product">منتج معيّن</option>
+                  </select></div>
+                <div id="qrTargetWrap" class="hidden"><label class="block text-xs font-bold text-zinc-400 mb-1">اختار</label>
+                  <select id="qrTarget" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></select></div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div><label class="block text-xs font-bold text-zinc-400 mb-1">أقل كمية</label><input id="qrMin" type="number" min="2" value="3" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+                  <div><label class="block text-xs font-bold text-zinc-400 mb-1">نسبة الخصم %</label><input id="qrPercent" type="number" min="1" max="100" value="10" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"></div>
+                </div>
+                <button onclick="saveQtyRule()" class="w-full py-2.5 rounded-xl bg-theme-primary text-white font-black text-sm">حفظ قاعدة الكمية</button>
+              </div>
+              <div id="addonQtyRules" class="space-y-2 pt-2 border-t border-zinc-800"></div>
+            </div>
+            <div class="lg:col-span-7 bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black"><i class="fa-solid fa-layer-group text-theme-primary ml-1.5"></i> الباقات</h3>
+                <label class="flex items-center gap-1.5 text-[11px] font-bold"><input type="checkbox" id="addonBundlesEnabled" class="accent-rose-600 w-3.5 h-3.5" onchange="saveAddonToggle('bundles','enabled',this.checked)"> مفعّلة</label>
+              </div>
+              <p class="text-[11px] text-zinc-500 leading-relaxed">باقة = مجموعة منتجات بسعر أقل من مجموعها. بتظهر على صفحة المنتج وفي السلة، وبتتطبق تلقائي لما كل منتجات الباقة تكون في السلة.</p>
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">اسم الباقة</label><input id="bunName" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="باقة المبتدئين"></div>
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">سعر الباقة (ج.م)</label><input id="bunPrice" type="number" min="0" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="مثال: 1100"></div>
+              </div>
+              <div id="bundleItems" class="space-y-2"></div>
+              <div class="flex gap-2">
+                <button onclick="addBundleRow()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-black">+ ضيف منتج للباقة</button>
+                <button onclick="saveBundle()" class="flex-1 py-2 rounded-xl bg-theme-primary text-white font-black text-sm">حفظ الباقة</button>
+              </div>
+              <div id="addonBundles" class="space-y-2 pt-2 border-t border-zinc-800"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------- loyalty ---------- -->
+        <div id="addonPane-loyalty" class="addon-pane hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3 h-fit">
+              <h3 class="text-lg font-black"><i class="fa-solid fa-gift text-theme-primary ml-1.5"></i> إعدادات نقاط الولاء</h3>
+              <p class="text-[11px] text-zinc-500 leading-relaxed">العميل بيكسب نقاط على كل طلب مدفوع، ويقدر يحوّلها لخصم عند إتمام الطلب.</p>
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">نقطة لكل جنيه</label><input id="loyEarn" type="number" step="0.01" min="0" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="0.05"></div>
+                <div><label class="block text-xs font-bold text-zinc-400 mb-1">قيمة النقطة (ج.م)</label><input id="loyValue" type="number" step="0.01" min="0" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="0.05"></div>
+                <div class="col-span-2"><label class="block text-xs font-bold text-zinc-400 mb-1">أقل عدد نقاط للاستبدال</label><input id="loyMin" type="number" min="1" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white" placeholder="100"></div>
+              </div>
+              <button onclick="saveLoyalty()" class="w-full py-2.5 rounded-xl bg-theme-primary text-white font-black text-sm">حفظ الإعدادات</button>
+              <p class="text-[11px] text-zinc-500">مثال: 0.05 نقطة لكل جنيه + قيمة النقطة 0.05 ج.م = العميل بيرجع له 5% من قيمة الطلب نقاط.</p>
+            </div>
+            <div class="lg:col-span-7 bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
+              <div class="flex items-center justify-between"><h3 class="text-lg font-black">أرصدة العملاء</h3><span id="loyCount" class="text-xs text-zinc-400"></span></div>
+              <div id="addonLoyalty" class="space-y-2 max-h-[420px] overflow-auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------- recovery ---------- -->
+        <div id="addonPane-recovery" class="addon-pane hidden space-y-4">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-4">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <h3 class="text-lg font-black"><i class="fa-solid fa-cart-arrow-down text-theme-primary ml-1.5"></i> استرجاع السلة المتروكة</h3>
+                <p class="text-xs text-zinc-400 leading-relaxed max-w-2xl mt-1">السلة بتتسجل تلقائي لأي عميل مسجّل. من هنا تجهّز رسالة استرجاع فيها منتجاته ورابط يفتح السلة جاهزة، مع كود خصم اختياري، وتفتحها في واتساب أو تيليجرام أو تبعتها إيميل.</p>
+              </div>
+              <div class="flex items-end gap-2">
+                <div><label class="block text-[11px] font-bold text-zinc-400 mb-1">خصم الرسالة %</label><input id="recPercent" type="number" min="0" max="100" class="w-20 px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white" value="5"></div>
+                <button onclick="loadAddonsTab()" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i></button>
+              </div>
+            </div>
+            <div id="recoveryOut" class="hidden"></div>
+            <div id="addonRecoveryList" class="space-y-2"></div>
+            <p class="text-[11px] text-zinc-500 leading-relaxed border-t border-zinc-800 pt-3">الإرسال التلقائي على واتساب محتاج حساب WhatsApp Business API من مزوّد (Meta Cloud API أو Twilio) ورقم معتمد — مش متظبط في المتجر. دلوقتي الرسالة بتتفتح في واتساب بضغطة والعميل بيبعتلها بنفسه، أو تبعتها إيميل تلقائي.</p>
+          </div>
         </div>
       </div>
 
@@ -2251,6 +2408,7 @@
       if (window._supT) { clearInterval(window._supT); window._supT = null; }
       if (tabName === 'support') window._supT = setInterval(function () { if (!document.hidden) { loadSupportTab(true); } }, 5000);
       if (tabName === 'carts') loadCartsTab();
+      if (tabName === 'addons') { loadAddonsTab(); showAddonPane('delivery'); }
       if (tabName === 'notify') loadNotifyForm();
       if (tabName === 'content') loadContentForm();
     }
@@ -2583,8 +2741,14 @@
               <span class="font-black text-base text-theme-primary">${order.id}</span>
               <span class="text-xs text-zinc-400">${esc(order.createdAt || '')}</span>
               ${(order.downloads || []).length ? `<span class="text-[11px] text-emerald-400 font-bold"><i class="fa-solid fa-link"></i> ${(order.downloads || []).length} روابط تحميل صادرة</span>` : ''}
+              ${order.deliveryMode === 'auto' ? `<span class="text-[11px] text-emerald-400 font-bold"><i class="fa-solid fa-bolt"></i> تسليم تلقائي${order.deliveryEmail === 'sent' ? ' + إيميل' : ''}</span>` : ''}
+              ${order.needsManualDelivery ? `<span class="text-[11px] text-amber-400 font-bold"><i class="fa-solid fa-hand"></i> محتاج تسليم يدوي</span>` : ''}
             </div>
-            ${getStatusBadge(order.status)}
+            <div class="flex items-center gap-2 flex-wrap">
+              ${order.status === 'pending_payment' ? (order.receipt && (order.receipt.fileId || order.receipt.sender || order.receipt.note || order.receipt.txn) ? '<span class="text-[10px] px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-black">إثبات مرفوع — محتاج تأكيد</span>' : '<span class="text-[10px] px-2 py-1 rounded-lg bg-zinc-700 text-zinc-300 font-black">مستني إثبات الدفع</span>') : ''}
+              ${order.status === 'under_review' ? '<span class="text-[10px] px-2 py-1 rounded-lg bg-blue-500/20 text-blue-300 font-black">مستني مراجعتك</span>' : ''}
+              ${getStatusBadge(order.status)}
+            </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
@@ -2605,6 +2769,10 @@
                 </div>
               `).join('')}
               ${order.shipping ? `<div class="flex justify-between text-xs text-zinc-400"><span>الشحن</span><span>${order.shipping.toLocaleString()} ج.م</span></div>` : ''}
+              ${order.pricing && order.pricing.qtyDiscount ? `<div class="flex justify-between text-xs text-emerald-400"><span>خصم الكمية</span><span>-${order.pricing.qtyDiscount.toLocaleString()} ج.م</span></div>` : ''}
+              ${order.pricing && order.pricing.bundleDiscount ? `<div class="flex justify-between text-xs text-emerald-400"><span>خصم الباقة</span><span>-${order.pricing.bundleDiscount.toLocaleString()} ج.م</span></div>` : ''}
+              ${order.pricing && order.pricing.coupon && order.pricing.coupon.amount ? `<div class="flex justify-between text-xs text-emerald-400"><span>كود ${esc(order.pricing.coupon.code)}</span><span>-${order.pricing.coupon.amount.toLocaleString()} ج.م</span></div>` : ''}
+              ${order.pricing && order.pricing.points && order.pricing.points.amount ? `<div class="flex justify-between text-xs text-emerald-400"><span>نقاط ولاء (${order.pricing.points.used})</span><span>-${order.pricing.points.amount.toLocaleString()} ج.م</span></div>` : ''}
               <div class="pt-2 border-t border-zinc-800 flex justify-between font-black text-sm text-theme-primary">
                 <span>الإجمالي:</span>
                 <span>${order.total.toLocaleString()} ج.م</span>
@@ -2911,6 +3079,10 @@
       document.getElementById('payUsdtAddr').value = u.number || '';
       document.getElementById('payUsdtInst').value = u.instructions || '';
       document.getElementById('payTonOn').checked = !!t.enabled;
+      const n = pm.nowpayments || {};
+      const pn = document.getElementById('payNowOn');
+      if (pn) pn.checked = !!n.enabled;
+      loadNPStatus();
       document.getElementById('payTonAddr').value = t.number || '';
       document.getElementById('payTonInst').value = t.instructions || '';
       const sh = settings.shipping || {};
@@ -2918,11 +3090,23 @@
       document.getElementById('shipFlat').value = sh.flat || 0;
       document.getElementById('settingWhatsapp').value = settings.whatsapp || '';
     }
+    async function loadNPStatus() {
+      const el = document.getElementById('payNowStatus');
+      if (!el) return;
+      try {
+        const d = await adminFetch('/api/addons');
+        el.innerHTML = d.npReady
+          ? '<span class="text-emerald-400"><i class="fa-solid fa-circle-check"></i> المفاتيح متظبطة على السيرفر — البوابة جاهزة.</span>'
+          : '<span class="text-amber-400"><i class="fa-solid fa-triangle-exclamation"></i> محتاج تحط المفاتيح في متغيرات البيئة على Vercel الأول.</span>';
+      } catch (e) { el.textContent = ''; }
+    }
+
     function savePaymentsSettings() {
       settings.payments = {
         vodafone: { enabled: document.getElementById('payVodafoneOn').checked, title: 'فودافون كاش', number: document.getElementById('payVodafoneNumber').value.trim(), instructions: document.getElementById('payVodafoneInst').value.trim() },
         usdt: { enabled: document.getElementById('payUsdtOn').checked, title: 'USDT TRC20', number: document.getElementById('payUsdtAddr').value.trim(), instructions: document.getElementById('payUsdtInst').value.trim() },
-        ton: { enabled: document.getElementById('payTonOn').checked, title: 'TON', number: document.getElementById('payTonAddr').value.trim(), instructions: document.getElementById('payTonInst').value.trim() }
+        ton: { enabled: document.getElementById('payTonOn').checked, title: 'TON', number: document.getElementById('payTonAddr').value.trim(), instructions: document.getElementById('payTonInst').value.trim() },
+        nowpayments: { enabled: document.getElementById('payNowOn').checked, title: 'NOWPayments (كريبتو)' }
       };
       settings.shipping = { enabled: document.getElementById('shipEnabled').checked, flat: parseInt(document.getElementById('shipFlat').value) || 0 };
       settings.whatsapp = document.getElementById('settingWhatsapp').value.trim();
@@ -3136,6 +3320,322 @@
     applyStoreSettings();
     showToast('تم حفظ المحتوى والسيو');
   }
+
+  /* ==================== v9: add-ons dashboard ==================== */
+  let ADDON = { addons: {}, coupons: [], bundles: [], qtyRules: [], loyaltyUsers: [], deliveries: [], recovery: [], products: [], categories: [], mailReady: false };
+
+  async function loadAddonsTab() {
+    try {
+      const d = await adminFetch('/api/addons');
+      ADDON = Object.assign(ADDON, d);
+    } catch (e) { showToast('تعذر تحميل الإضافات', 'error'); return; }
+    renderAddonSettings();
+    renderCoupons();
+    renderQtyRules();
+    renderBundles();
+    renderLoyalty();
+    renderRecovery();
+    renderDeliveries();
+  }
+
+  function showAddonPane(name) {
+    document.querySelectorAll('.addon-pane').forEach(function (el) { el.classList.add('hidden'); });
+    const pane = document.getElementById('addonPane-' + name);
+    if (pane) pane.classList.remove('hidden');
+    document.querySelectorAll('.addon-tab-btn').forEach(function (b) { b.classList.remove('bg-theme-primary', 'text-white'); b.classList.add('text-zinc-400'); });
+    const btn = document.getElementById('addonBtn-' + name);
+    if (btn) { btn.classList.add('bg-theme-primary', 'text-white'); btn.classList.remove('text-zinc-400'); }
+  }
+
+  async function saveAddonToggle(group, key, val) {
+    const body = {}; body[group] = {}; body[group][key] = val;
+    try { await adminFetch('/api/addons', { method: 'PUT', body: body }); showToast('تم الحفظ'); ADDON.addons[group] = Object.assign({}, ADDON.addons[group] || {}, body[group]); }
+    catch (e) { showToast('تعذر الحفظ', 'error'); }
+  }
+
+  function renderAddonSettings() {
+    const a = ADDON.addons || {};
+    const set = function (id, v) { const el = document.getElementById(id); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; };
+    set('addonDeliveryEnabled', (a.delivery || {}).enabled);
+    set('addonCouponsEnabled', (a.coupons || {}).enabled);
+    set('addonBundlesEnabled', (a.bundles || {}).enabled);
+    set('addonQtyEnabled', (a.qty || {}).enabled);
+    set('loyEarn', (a.loyalty || {}).earnPerEGP);
+    set('loyValue', (a.loyalty || {}).pointValue);
+    set('loyMin', (a.loyalty || {}).minRedeem);
+    set('recPercent', (a.recovery || {}).discountPercent);
+    const ms = document.getElementById('addonMailStatus');
+    if (ms) ms.innerHTML = ADDON.mailReady
+      ? '<span class="text-emerald-400 font-bold"><i class="fa-solid fa-circle-check"></i> إيميل المتجر متظبط — نسخة التسليم بتتبعت للعميل على بريده كمان.</span>'
+      : '<span class="text-amber-400 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> مفيش إيميل متجر متظبط، فالتسليم بيوصل من صفحة "مشترياتي" بس. تقدر تظبط الإيميل من تبويب الإشعارات.</span>';
+  }
+
+  function renderDeliveries() {
+    const box = document.getElementById('addonDeliveries');
+    if (box) {
+      const rows = ADDON.deliveries || [];
+      box.innerHTML = rows.length ? rows.map(function (d) {
+        const when = new Date((d.at || 0) * 1000).toLocaleString('ar-EG');
+        const links = (d.links || []).map(function (l) { return escapeHtml(l.name || ''); }).join(' • ');
+        return '<div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">'
+          + '<div><b class="text-sm text-theme-primary">' + escapeHtml(d.orderId) + '</b><div class="text-[11px] text-zinc-400 mt-1">' + links + '</div>'
+          + '<div class="text-[10px] text-zinc-600">' + when + '</div></div>'
+          + '<span class="text-[10px] px-2 py-1 rounded-lg ' + (d.email === 'sent' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-800 text-zinc-400') + '">' + (d.email === 'sent' ? 'إيميل اتبعت' : 'رابط على الموقع') + '</span></div>';
+      }).join('') : '<p class="text-xs text-zinc-500">لسه مفيش تسليمات تلقائية.</p>';
+    }
+    const mbox = document.getElementById('addonManualDeliveries');
+    if (mbox) {
+      const list = (orders || []).filter(function (o) {
+        if (o.needsManualDelivery) return true;
+        const digital = (o.items || []).some(function (i) { return i.type === 'digital'; });
+        return digital && ['paid', 'in_progress'].indexOf(o.status) >= 0 && !(o.downloads || []).length;
+      });
+      mbox.innerHTML = list.length ? list.map(function (o) {
+        return '<div class="bg-zinc-950 border border-amber-700/40 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">'
+          + '<div><b class="text-sm">' + escapeHtml(o.id) + '</b> <span class="text-[11px] text-zinc-400">' + escapeHtml(o.customerName || '') + '</span>'
+          + '<div class="text-[11px] text-amber-400 mt-1">المنتجات ملهاش ملف أو كود — ارفع ملف التسليم أو اكتب الكود من تبويب الطلبات.</div></div>'
+          + '<button onclick="redeliverOrder(\'' + o.id + '\')" class="text-[11px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-bold">إعادة محاولة التسليم</button></div>';
+      }).join('') : '<p class="text-xs text-zinc-500">كل الطلبات المدفوعة اتسلمت تلقائياً 👌</p>';
+    }
+  }
+
+  async function redeliverOrder(oid) {
+    try { await adminFetch('/api/orders/' + oid + '/redeliver', { method: 'POST', body: {} }); showToast('تم إعادة التسليم'); refreshOrders(); loadAddonsTab(); }
+    catch (e) { showToast('تعذر التسليم', 'error'); }
+  }
+
+  function renderCoupons() {
+    const box = document.getElementById('addonCoupons');
+    if (!box) return;
+    const rows = ADDON.coupons || [];
+    const cnt = document.getElementById('cpnCount');
+    if (cnt) cnt.textContent = rows.length + ' كود';
+    box.innerHTML = rows.length ? rows.map(function (x) {
+      const active = x.active !== false;
+      const limit = Number(x.limit || 0);
+      return '<div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">'
+        + '<div><b class="text-sm text-theme-primary" dir="ltr">' + escapeHtml(x.code) + '</b>'
+        + '<span class="text-xs text-zinc-300 mr-2">خصم ' + Number(x.percent || 0) + '%' + (x.cap ? ' (أقصى ' + Number(x.cap) + ' ج.م)' : '') + '</span>'
+        + '<div class="text-[11px] text-zinc-500 mt-1">' + (x.start ? 'من ' + escapeHtml(x.start) : 'بدون تاريخ بداية') + ' • ' + (x.end ? 'إلى ' + escapeHtml(x.end) : 'بدون نهاية') + ' • استُخدم ' + Number(x.used || 0) + (limit ? ' من ' + limit : '') + '</div></div>'
+        + '<div class="flex items-center gap-2">'
+        + '<span class="text-[10px] px-2 py-1 rounded-lg ' + (active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-700 text-zinc-300') + '">' + (active ? 'شغال' : 'موقوف') + '</span>'
+        + '<button onclick="toggleCoupon(\'' + x.id + '\')" class="text-[11px] px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-bold">' + (active ? 'إيقاف' : 'تشغيل') + '</button>'
+        + '<button onclick="delCoupon(\'' + x.id + '\')" class="text-[11px] px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 font-bold">حذف</button>'
+        + '</div></div>';
+    }).join('') : '<p class="text-xs text-zinc-500">مفيش أكواد لسه. اعمل أول كود من الفورم.</p>';
+  }
+
+  async function saveCoupon() {
+    const val = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); };
+    const code = val('cpnCode').toUpperCase();
+    const percent = parseFloat(val('cpnPercent') || '0');
+    if (!code) { showToast('اكتب الكود', 'error'); return; }
+    if (!(percent > 0 && percent <= 100)) { showToast('نسبة الخصم من 1 إلى 100', 'error'); return; }
+    try {
+      const d = await adminFetch('/api/coupons', { method: 'POST', body: {
+        code: code, percent: percent, cap: parseFloat(val('cpnCap') || '0') || 0,
+        limit: parseInt(val('cpnLimit') || '0', 10) || 0, start: val('cpnStart'), end: val('cpnEnd'), active: true
+      } });
+      ADDON.coupons = d.coupons || ADDON.coupons;
+      ['cpnCode', 'cpnPercent', 'cpnCap', 'cpnLimit', 'cpnStart', 'cpnEnd'].forEach(function (id) { const el = document.getElementById(id); if (el) el.value = ''; });
+      renderCoupons();
+      showToast('تم حفظ الكود ' + code);
+    } catch (e) { showToast('تعذر حفظ الكود', 'error'); }
+  }
+
+  async function toggleCoupon(id) {
+    const c = (ADDON.coupons || []).find(function (x) { return x.id === id; });
+    if (!c) return;
+    try {
+      const d = await adminFetch('/api/coupons', { method: 'POST', body: Object.assign({}, c, { active: c.active === false }) });
+      ADDON.coupons = d.coupons || ADDON.coupons;
+      renderCoupons();
+    } catch (e) { showToast('تعذر التعديل', 'error'); }
+  }
+
+  async function delCoupon(id) {
+    if (!confirm('حذف الكود؟')) return;
+    try { await adminFetch('/api/coupons/' + id, { method: 'DELETE' }); ADDON.coupons = (ADDON.coupons || []).filter(function (x) { return x.id !== id; }); renderCoupons(); showToast('تم الحذف'); }
+    catch (e) { showToast('تعذر الحذف', 'error'); }
+  }
+
+  function qrScopeChange() {
+    const scope = ((document.getElementById('qrScope') || {}).value || 'all');
+    const wrap = document.getElementById('qrTargetWrap');
+    const sel = document.getElementById('qrTarget');
+    if (!wrap || !sel) return;
+    wrap.classList.toggle('hidden', scope === 'all');
+    if (scope === 'category') {
+      sel.innerHTML = (ADDON.categories || []).map(function (c) { return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>'; }).join('');
+    } else if (scope === 'product') {
+      sel.innerHTML = (ADDON.products || []).map(function (p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; }).join('');
+    }
+  }
+
+  async function saveQtyRule() {
+    const val = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); };
+    try {
+      const d = await adminFetch('/api/qty-rules', { method: 'POST', body: { scope: val('qrScope'), target: val('qrTarget'), minQty: parseInt(val('qrMin') || '2', 10), percent: parseFloat(val('qrPercent') || '0') } });
+      ADDON.qtyRules = d.qtyRules || ADDON.qtyRules;
+      renderQtyRules();
+      showToast('تم حفظ قاعدة الكمية');
+    } catch (e) { showToast('تعذر الحفظ — راجع البيانات', 'error'); }
+  }
+
+  function ruleLabel(r) {
+    if (r.scope === 'product') {
+      const p = (ADDON.products || []).find(function (x) { return x.id === r.target; });
+      return p ? p.name : r.target;
+    }
+    return r.target || 'كل المنتجات';
+  }
+
+  function renderQtyRules() {
+    const box = document.getElementById('addonQtyRules');
+    if (!box) return;
+    const rows = ADDON.qtyRules || [];
+    box.innerHTML = rows.length ? rows.map(function (r) {
+      return '<div class="flex items-center justify-between gap-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">'
+        + '<div class="text-xs"><b class="text-white">اشترِ ' + Number(r.minQty) + '+</b> من <span class="text-zinc-300">' + escapeHtml(ruleLabel(r)) + '</span> <span class="text-emerald-400 font-black">ووفّر ' + Number(r.percent) + '%</span></div>'
+        + '<button onclick="delQtyRule(\'' + r.id + '\')" class="text-[11px] px-2 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 font-bold">حذف</button></div>';
+    }).join('') : '<p class="text-[11px] text-zinc-500">مفيش قواعد كمية لسه.</p>';
+  }
+
+  async function delQtyRule(id) {
+    try { await adminFetch('/api/qty-rules/' + id, { method: 'DELETE' }); ADDON.qtyRules = (ADDON.qtyRules || []).filter(function (x) { return x.id !== id; }); renderQtyRules(); }
+    catch (e) { showToast('تعذر الحذف', 'error'); }
+  }
+
+  function addBundleRow(productId, qty) {
+    const host = document.getElementById('bundleItems');
+    if (!host) return;
+    const row = document.createElement('div');
+    row.className = 'bun-row flex gap-2 items-center';
+    row.innerHTML = '<select class="bun-prod flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white">'
+      + (ADDON.products || []).map(function (p) { return '<option value="' + escapeHtml(p.id) + '"' + (productId === p.id ? ' selected' : '') + '>' + escapeHtml(p.name) + ' — ' + Number(p.price) + ' ج.م</option>'; }).join('')
+      + '</select><input type="number" min="1" value="' + (qty || 1) + '" class="bun-qty w-16 px-2 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white"><button onclick="this.parentElement.remove()" class="text-rose-400 text-lg leading-none px-1">×</button>';
+    host.appendChild(row);
+  }
+
+  async function saveBundle() {
+    const name = ((document.getElementById('bunName') || {}).value || '').trim();
+    const price = parseFloat(((document.getElementById('bunPrice') || {}).value || '0'));
+    const items = Array.prototype.slice.call(document.querySelectorAll('#bundleItems .bun-row')).map(function (row) {
+      return { productId: row.querySelector('.bun-prod').value, qty: parseInt(row.querySelector('.bun-qty').value || '1', 10) };
+    });
+    if (!name) { showToast('اكتب اسم الباقة', 'error'); return; }
+    if (items.length < 2) { showToast('ضيف منتجين على الأقل', 'error'); return; }
+    try {
+      const d = await adminFetch('/api/bundles', { method: 'POST', body: { name: name, price: price, items: items } });
+      ADDON.bundles = d.bundles || ADDON.bundles;
+      document.getElementById('bundleItems').innerHTML = '';
+      document.getElementById('bunName').value = '';
+      document.getElementById('bunPrice').value = '';
+      renderBundles();
+      showToast('تم حفظ الباقة');
+    } catch (e) { showToast('تعذر الحفظ — تأكد إن سعر الباقة أقل من مجموع المنتجات', 'error'); }
+  }
+
+  function renderBundles() {
+    const box = document.getElementById('addonBundles');
+    if (!box) return;
+    const rows = ADDON.bundles || [];
+    box.innerHTML = rows.length ? rows.map(function (b) {
+      const full = (b.items || []).reduce(function (s, i) {
+        const p = (ADDON.products || []).find(function (x) { return x.id === i.productId; });
+        return s + (p ? Number(p.price || 0) * Number(i.qty || 1) : 0);
+      }, 0);
+      const names = (b.items || []).map(function (i) {
+        const p = (ADDON.products || []).find(function (x) { return x.id === i.productId; });
+        return escapeHtml(p ? p.name : i.productId) + ' ×' + i.qty;
+      }).join(' + ');
+      return '<div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">'
+        + '<div><b class="text-sm">' + escapeHtml(b.name) + '</b><div class="text-[11px] text-zinc-400 mt-1">' + names + '</div>'
+        + '<div class="text-[11px] mt-1"><s class="text-zinc-500">' + Math.round(full) + ' ج.م</s> <b class="text-emerald-400">' + Number(b.price) + ' ج.م</b></div></div>'
+        + '<button onclick="delBundle(\'' + b.id + '\')" class="text-[11px] px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 font-bold">حذف</button></div>';
+    }).join('') : '<p class="text-[11px] text-zinc-500">مفيش باقات لسه.</p>';
+  }
+
+  async function delBundle(id) {
+    if (!confirm('حذف الباقة؟')) return;
+    try { await adminFetch('/api/bundles/' + id, { method: 'DELETE' }); ADDON.bundles = (ADDON.bundles || []).filter(function (x) { return x.id !== id; }); renderBundles(); }
+    catch (e) { showToast('تعذر الحذف', 'error'); }
+  }
+
+  async function saveLoyalty() {
+    const val = function (id) { return parseFloat(((document.getElementById(id) || {}).value || '0')); };
+    try {
+      await adminFetch('/api/addons', { method: 'PUT', body: { loyalty: { enabled: true, earnPerEGP: val('loyEarn'), pointValue: val('loyValue'), minRedeem: Math.max(1, Math.round(val('loyMin'))) } } });
+      showToast('تم حفظ إعدادات النقاط');
+      loadAddonsTab();
+    } catch (e) { showToast('تعذر الحفظ', 'error'); }
+  }
+
+  function renderLoyalty() {
+    const box = document.getElementById('addonLoyalty');
+    if (!box) return;
+    const rows = ADDON.loyaltyUsers || [];
+    const cnt = document.getElementById('loyCount');
+    if (cnt) cnt.textContent = rows.length + ' عميل';
+    const pv = Number(((ADDON.addons || {}).loyalty || {}).pointValue || 0);
+    box.innerHTML = rows.length ? rows.map(function (u) {
+      return '<div class="flex items-center justify-between gap-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">'
+        + '<div class="text-xs"><b class="text-white">' + escapeHtml(u.name || 'عميل') + '</b> <span class="text-zinc-500" dir="ltr">' + escapeHtml(u.email || '') + '</span></div>'
+        + '<div class="text-xs font-black text-theme-primary">' + Number(u.balance) + ' نقطة <span class="text-[10px] text-zinc-500 font-bold">= ' + (Number(u.balance) * pv).toFixed(2) + ' ج.م</span></div></div>';
+    }).join('') : '<p class="text-xs text-zinc-500">لسه محدش كسب نقاط.</p>';
+  }
+
+  function renderRecovery() {
+    const box = document.getElementById('addonRecoveryList');
+    if (!box) return;
+    const rows = ADDON.recovery || [];
+    box.innerHTML = rows.length ? rows.map(function (c) {
+      const when = new Date((c.updated || 0) * 1000).toLocaleString('ar-EG');
+      return '<div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2">'
+        + '<div class="flex flex-wrap items-center justify-between gap-2"><div><b class="text-sm">' + escapeHtml(c.name || 'عميل') + '</b> <span class="text-[11px] text-zinc-500" dir="ltr">' + escapeHtml(c.phone || c.email || '') + '</span></div>'
+        + '<div class="flex items-center gap-2"><span class="text-xs font-black text-theme-primary">' + Number(c.total || 0).toLocaleString() + ' ج.م</span>'
+        + '<button onclick="recoverCart(\'' + c.uid + '\')" class="text-[11px] px-3 py-1.5 rounded-lg bg-theme-primary text-white font-black">رسالة استرجاع</button>'
+        + '<button onclick="remindCart(\'' + c.uid + '\')" class="text-[11px] px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-bold">إيميل</button>'
+        + '<button onclick="delCart(\'' + c.uid + '\')" class="text-[11px] px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 font-bold">حذف</button></div></div>'
+        + '<div class="text-[11px] text-zinc-400">' + (c.items || []).map(function (i) { return escapeHtml(i.name) + ' ×' + i.qty; }).join(' • ') + '</div>'
+        + '<div class="text-[10px] text-zinc-600">آخر نشاط: ' + when + (c.reminded ? ' • تم التواصل ' + c.reminded + ' مرة' : '') + (c.recovery && c.recovery.code ? ' • كود ' + escapeHtml(c.recovery.code) : '') + '</div></div>';
+    }).join('') : '<p class="text-xs text-zinc-500">مفيش سلات متروكة دلوقتي 👌</p>';
+  }
+
+  async function recoverCart(uid) {
+    showToast('بجهز رسالة الاسترجاع...', 'info');
+    const pct = parseFloat(((document.getElementById('recPercent') || {}).value || '0'));
+    try {
+      const d = await adminFetch('/api/carts/' + uid + '/recover', { method: 'POST', body: { percent: pct } });
+      const host = document.getElementById('recoveryOut');
+      if (!host) return;
+      host.classList.remove('hidden');
+      host.innerHTML = '<div class="bg-zinc-950 border border-emerald-700/40 rounded-2xl p-4 space-y-3">'
+        + '<div class="flex items-center justify-between"><b class="text-sm text-emerald-400">الرسالة جاهزة</b><button onclick="document.getElementById(\'recoveryOut\').classList.add(\'hidden\')" class="text-xs text-zinc-400">إغلاق</button></div>'
+        + '<textarea id="recMsg" rows="7" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl p-3 text-xs text-white leading-relaxed">' + escapeHtml(d.message || '') + '</textarea>'
+        + '<div class="text-[11px] text-zinc-400">رابط السلة: <span dir="ltr" class="select-all">' + escapeHtml(d.link || '') + '</span></div>'
+        + (d.coupon ? '<div class="text-[11px] text-emerald-400 font-bold">كود خصم الاسترجاع: <span dir="ltr">' + escapeHtml(d.coupon) + '</span></div>' : '')
+        + '<div class="flex flex-wrap gap-2">'
+        + '<button onclick="copyRecMsg()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-black">نسخ الرسالة</button>'
+        + (d.whatsapp ? '<a href="' + d.whatsapp + '" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">فتح واتساب</a>' : '')
+        + (d.telegram ? '<a href="' + d.telegram + '" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-black">مشاركة تيليجرام</a>' : '')
+        + '<button onclick="remindCart(\'' + uid + '\')" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-black">إرسال إيميل</button>'
+        + '</div>'
+        + (!d.whatsapp ? '<p class="text-[11px] text-amber-400">مفيش رقم واتساب محفوظ للعميل ده — ابعتله إيميل أو تيليجرام.</p>' : '')
+        + '<p class="text-[11px] text-zinc-500 leading-relaxed">الإرسال التلقائي على واتساب محتاج حساب WhatsApp Business API من مزوّد (Meta Cloud API / Twilio) ورقم معتمد. دلوقتي بتفتح واتساب بالرسالة جاهزة وتبعتلها بضغطة.</p>'
+        + '</div>';
+      loadAddonsTab();
+    } catch (e) { showToast('تعذر تجهيز الرسالة', 'error'); }
+  }
+
+  function copyRecMsg() {
+    const el = document.getElementById('recMsg');
+    if (!el) return;
+    el.select();
+    try { document.execCommand('copy'); showToast('تم نسخ الرسالة'); } catch (e) {}
+    if (navigator.clipboard) navigator.clipboard.writeText(el.value).catch(function () {});
+  }
+
   </script>
 
 </body>

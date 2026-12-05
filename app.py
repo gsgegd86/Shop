@@ -17,6 +17,14 @@ ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD') or ''
 DATABASE_URL = os.environ.get('DATABASE_URL') or ''
 PG = DATABASE_URL.startswith('postgres')
 ADMIN_ENABLED = bool(ADMIN_PATH and ADMIN_PASSWORD and len(ADMIN_PATH) >= 12)
+NP_API = (os.environ.get('NOWPAYMENTS_API_BASE') or 'https://api.nowpayments.io').rstrip('/')
+NP_KEY = (os.environ.get('NOWPAYMENTS_API_KEY') or '').strip()
+NP_IPN_SECRET = (os.environ.get('NOWPAYMENTS_IPN_SECRET') or '').strip()
+NP_PRICE_CUR = (os.environ.get('NOWPAYMENTS_PRICE_CURRENCY') or 'usd').lower()
+try:
+    NP_EGP_PER_USD = float(os.environ.get('NOWPAYMENTS_EGP_PER_USD') or 50)
+except Exception:
+    NP_EGP_PER_USD = 50.0
 import re as _re, hashlib as _hl
 _lock = threading.Lock()
 MAX_FILE_BYTES = 15 * 1024 * 1024  # decoded size limit for any uploaded file
@@ -202,7 +210,11 @@ def public_order(o):
         'downloads': dls, 'deliveryFiles': files,
         'deliveryChannel': o.get('deliveryChannel', 'site'), 'deliveryContact': o.get('deliveryContact', ''),
         'deliveryItems': [{'text': x.get('text', ''), 'fileId': x.get('fileId'), 'name': x.get('name'), 'mime': x.get('mime'), 'ts': x.get('ts')} for x in o.get('deliveryItems', [])],
-        'kind': o.get('kind', 'physical'),
+        'kind': o.get('kind', 'physical'), 'pricing': o.get('pricing') or {},
+        'couponCode': o.get('couponCode', ''), 'pointsUsed': o.get('pointsUsed', 0),
+        'pointsEarned': o.get('pointsEarned', 0), 'needsManualDelivery': bool(o.get('needsManualDelivery')),
+        'deliveryMode': o.get('deliveryMode', ''), 'deliveryEmail': o.get('deliveryEmail', ''),
+        'npInvoiceUrl': o.get('np_invoice_url', ''), 'npStatus': o.get('np_last_status', ''),
     }
 
 init_db()
@@ -246,6 +258,17 @@ def public_settings(s):
     """Settings as served to visitors: payment details yes, secrets never."""
     out = dict(s or {})
     out.pop('notify', None)   # SMTP passwords / bot tokens must never reach a visitor
+    try:
+        pm = dict(out.get('payments') or {})
+        npc = pm.get('nowpayments') or {}
+        if npc.get('enabled') and NP_KEY and NP_IPN_SECRET:
+            pm['nowpayments'] = {'enabled': True, 'title': npc.get('title') or 'NOWPayments (كريبتو)',
+                                 'instructions': 'هتفتح صفحة دفع آمنة تختار منها العملة وتشوف العنوان والمبلغ، والطلب بيتأكد تلقائياً بعد تأكيد الشبكة.'}
+        else:
+            pm.pop('nowpayments', None)
+        out['payments'] = pm
+    except Exception:
+        pass
     return out
 
 def boot_json(extra=None, full=False):
@@ -257,7 +280,9 @@ def boot_json(extra=None, full=False):
     if not full:
         st = public_settings(st)
     d = {'settings': st, 'products': kv_get('products'), 'user': public_user(current_user()),
-         'reviews': summ, 'testimonials': latest, 'base': PUBLIC_BASE()}
+         'reviews': summ, 'testimonials': latest, 'base': PUBLIC_BASE(),
+         'addons': addons_all(), 'bundles': [b for b in bundles_list() if b.get('active', True)],
+         'qtyRules': [r for r in qty_rules_list() if r.get('active', True)]}
     if extra: d.update(extra)
     return json.dumps(d, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
 
@@ -412,6 +437,10 @@ def payment_methods():
         m = pm.get(key) or {}
         if m.get('enabled'):
             out[key] = m
+    npc = pm.get('nowpayments') or {}
+    if npc.get('enabled') and NP_KEY and NP_IPN_SECRET:
+        out['nowpayments'] = {'enabled': True, 'title': npc.get('title') or 'NOWPayments (كريبتو)',
+                              'instructions': 'هتفتح صفحة دفع آمنة تختار منها العملة وتشوف العنوان والمبلغ، والطلب بيتأكد تلقائياً بعد تأكيد الشبكة.'}
     return out
 
 @app.post('/api/orders')
@@ -434,18 +463,15 @@ def create_order():
     if not name or not phone:
         return jsonify(error='يرجى إدخال الاسم والهاتف'), 400
     catalog = {p['id']: p for p in (kv_get('products') or [])}
-    items, total, kinds = [], 0, set()
-    for it in (d.get('items') or [])[:50]:
-        p = catalog.get(it.get('productId'))
-        try: qty = int(it.get('qty'))
-        except Exception: continue
-        if not p or qty < 1 or qty > 99: continue
-        ptype = p.get('type') or 'physical'
-        if ptype not in ('digital', 'service', 'physical'):
-            ptype = 'physical'
-        items.append({'productId': p['id'], 'name': p['name'], 'price': p['price'], 'qty': qty, 'type': ptype})
-        total += p['price'] * qty
-        kinds.add(ptype)
+    qq = quote_cart(d.get('items') or [], d.get('coupon') or '', d.get('points') or 0, user)
+    if not qq.get('ok'):
+        return jsonify(error=qq.get('error') or 'السلة فاضية أو المنتجات غير متاحة'), 400
+    if qq.get('couponError'):
+        return jsonify(error=qq['couponError']), 400
+    if qq.get('pointsError'):
+        return jsonify(error=qq['pointsError']), 400
+    items = [{'productId': x['productId'], 'name': x['name'], 'price': x['price'], 'qty': x['qty'], 'type': x['type']} for x in qq['items']]
+    kinds = {i['type'] for i in items}
     for it in items:
         pr = catalog.get(it['productId']) or {}
         st = pr.get('stock')
@@ -467,12 +493,7 @@ def create_order():
         return jsonify(error='الدفع غير متاح حالياً، حاول لاحقاً'), 400
     if method not in methods:
         return jsonify(error='اختار طريقة دفع صحيحة'), 400
-    settings = kv_get('settings') or {}
-    ship_cfg = settings.get('shipping') or {}
-    shipping = 0
-    if has_physical and ship_cfg.get('enabled', True):
-        try: shipping = max(0, int(ship_cfg.get('flat') or 0))
-        except Exception: shipping = 0
+    shipping = qq['shipping']
     kind = 'mixed'
     if kinds == {'digital'}: kind = 'digital'
     elif kinds == {'service'}: kind = 'service'
@@ -482,14 +503,25 @@ def create_order():
         if not run('SELECT 1 FROM orders WHERE id=?', (oid,), 'one'): break
     now = time.time()
     stamp = time.strftime('%Y-%m-%d %H:%M', time.gmtime(now + 2 * 3600))
+    pricing = qq['pricing']
     order = {
         'id': oid, 'customerName': name, 'phone': phone, 'address': addr, 'governorate': gov,
-        'items': items, 'total': total + shipping, 'shipping': shipping, 'kind': kind,
+        'items': items, 'total': pricing['total'], 'shipping': shipping, 'kind': kind,
         'paymentMethod': method, 'serviceNotes': notes, 'deliveryChannel': dch, 'deliveryContact': dcontact,
         'status': 'pending_payment', 'history': [{'status': 'pending_payment', 'ts': now, 'note': ''}],
         'createdAt': stamp, 'userId': user['id'], 'email': user['email'],
+        'pricing': pricing, 'couponCode': (pricing.get('coupon') or {}).get('code') or '',
+        'pointsUsed': int((pricing.get('points') or {}).get('used') or 0),
     }
     run('INSERT INTO orders (id, data, created) VALUES (?, ?, ?)', (oid, json.dumps(order, ensure_ascii=False), now))
+    try:
+        code = order['couponCode']
+        if code:
+            coupon_bump(code, 1)
+        if order['pointsUsed']:
+            loyalty_add(user['id'], -order['pointsUsed'], 'redeem', oid)
+    except Exception:
+        pass
     try:
         prods = kv_get('products') or []
         touched = False
@@ -523,7 +555,24 @@ def create_order():
         user.pop('id', None); user['address'] = addr; user['phone'] = phone
         run('UPDATE users SET data=? WHERE email=?', (json.dumps(user, ensure_ascii=False), user['email']))
     except Exception: pass
-    return jsonify(id=oid, total=total + shipping, shipping=shipping)
+    pay_url = ''
+    pay_error = ''
+    if method == 'nowpayments':
+        inv = np_create_invoice(order)
+        if inv.get('ok'):
+            order['np_invoice_id'] = inv.get('id')
+            order['np_invoice_url'] = inv.get('url')
+            order['np_amount'] = inv.get('amount')
+            order['np_currency'] = NP_PRICE_CUR
+            save_order(order)
+            pay_url = inv['url']
+        else:
+            pay_error = inv.get('error') or 'تعذر إنشاء فاتورة الدفع'
+            order['np_error'] = pay_error
+            save_order(order)
+    return jsonify(id=oid, total=pricing['total'], shipping=shipping, pricing=pricing,
+                   coupon=order['couponCode'], pointsUsed=order['pointsUsed'],
+                   pay_url=pay_url, pay_error=pay_error)
 
 def own_order(oid):
     user = current_user()
@@ -804,31 +853,19 @@ if ADMIN_ENABLED:
             uid = o.get('userId')
             if uid:
                 label = STATUS_LABELS.get(st, st)
-                body = note or ''
-                add_notif(uid, 'تحديث طلبك %s: %s' % (o['id'], label), body, o['id'])
-            manual = o.get('deliveryChannel') in ('telegram', 'whatsapp') or kv_get('deliveryMode') == 'manual'
-            if st == 'paid' and not manual:
-                issue_tokens(o)
-                kinds = {it.get('type') for it in o.get('items', [])}
-                if kinds and kinds <= {'digital'}:
-                    o['status'] = 'completed'
-                    o.setdefault('history', []).append({'status': 'completed', 'ts': time.time(), 'note': 'تم التسليم الرقمي تلقائياً'})
+                add_notif(uid, 'تحديث طلبك %s: %s' % (o['id'], label), note or '', o['id'])
+            if st == 'paid':
+                auto_deliver(o, note)
+                award_points(o)
+            elif st in ('cancelled', 'rejected'):
+                reverse_rewards(o)
+            elif st in ('completed', 'delivered'):
+                award_points(o)
         save_order(o)
-        if changed and o.get('email'):
+        if changed and o.get('email') and st != 'paid':
             try:
-                if st in ('paid', 'completed', 'delivered') and o.get('downloads'):
-                    links = '\n'.join('%s — %s/dl/%s' % (d.get('name', ''), PUBLIC_BASE(), d.get('token')) for d in o.get('downloads', []))
-                    email_buyer(o['email'], 'طلبك %s جاهز للتحميل' % o['id'],
-                                'أهلاً %s،\nتم تأكيد الدفع لطلبك %s.\nروابط التحميل:\n%s\n\nالروابط خاصة بك، من فضلك متشاركهاش.\n%s' % (
-                                    o.get('customerName', ''), o['id'], links, PUBLIC_BASE()),
-                                '<div dir="rtl" style="font-family:Cairo,Arial,sans-serif;font-size:15px;line-height:1.9">'
-                                '<p>أهلاً %s،</p><p>تم تأكيد الدفع لطلبك <b>%s</b>.</p><ul>%s</ul>'
-                                '<p style="color:#666;font-size:13px">الروابط خاصة بك، من فضلك متشاركهاش.</p></div>' % (
-                                    _html.escape(o.get('customerName', '')), o['id'],
-                                    ''.join('<li><a href="%s/dl/%s">%s</a></li>' % (PUBLIC_BASE(), d.get('token'), _html.escape(d.get('name', ''))) for d in o.get('downloads', []))))
-                else:
-                    email_buyer(o['email'], 'تحديث طلبك %s' % o['id'],
-                                'أهلاً %s،\nحالة طلبك %s بقت: %s\n%s' % (o.get('customerName', ''), o['id'], STATUS_LABELS.get(st, st), note or ''))
+                email_buyer(o['email'], 'تحديث طلبك %s' % o['id'],
+                            'أهلاً %s،\nحالة طلبك %s بقت: %s\n%s' % (o.get('customerName', ''), o['id'], STATUS_LABELS.get(st, st), note or ''))
             except Exception:
                 pass
         return jsonify(ok=True, order=public_order(o) | {'receipt': o.get('receipt'), 'brief': o.get('brief'), 'deliveryFiles': o.get('deliveryFiles', [])})
@@ -1160,15 +1197,17 @@ def email_buyer(to_addr, subject, text, html=None):
     s = settings_all()
     n = s.get('notify') or {}
     if not n.get('buyerEmails', True) or not to_addr:
-        return
+        return 'disabled'
     em = n.get('email') or {}
     if not em.get('enabled'):
-        return
+        return 'disabled'
     try:
         send_email(em, to_addr, subject, text, html)
         log_notify('buyer-email', True, subject)
+        return 'sent'
     except Exception as e:
         log_notify('buyer-email', False, subject, e)
+        return 'failed'
 
 
 def money(v):
@@ -1284,7 +1323,8 @@ def api_cart_save():
     if not items:
         run('DELETE FROM carts WHERE uid=?', (user['id'],))
         return jsonify(ok=True, cleared=True)
-    data = {'items': items, 'email': user.get('email', ''), 'name': user.get('name', ''), 'reminded': 0}
+    data = {'items': items, 'email': user.get('email', ''), 'name': user.get('name', ''),
+            'phone': user.get('phone', ''), 'reminded': 0}
     run('INSERT INTO carts (uid, data, updated) VALUES (?, ?, ?) ON CONFLICT (uid) DO UPDATE SET data=excluded.data, updated=excluded.updated',
         (user['id'], json.dumps(data, ensure_ascii=False), time.time()))
     return jsonify(ok=True)
@@ -1303,8 +1343,9 @@ def cart_rows():
             items.append({'productId': p['id'], 'name': p['name'], 'price': p.get('price', 0), 'qty': it['qty'], 'image': p.get('mainImage', '')})
         if not items:
             continue
-        out.append({'uid': uid, 'name': c.get('name', ''), 'email': c.get('email', ''), 'items': items,
-                    'total': sum(i['price'] * i['qty'] for i in items), 'updated': upd, 'reminded': c.get('reminded', 0)})
+        out.append({'uid': uid, 'name': c.get('name', ''), 'email': c.get('email', ''), 'phone': c.get('phone', ''), 'items': items,
+                    'total': sum(i['price'] * i['qty'] for i in items), 'updated': upd, 'reminded': c.get('reminded', 0),
+                    'recovery': c.get('recovery') or {}})
     return out
 
 
@@ -1730,8 +1771,40 @@ def product_page(pid):
     rel = [x for x in products if x.get('id') != pid and (x.get('category') == p.get('category'))][:3]
     if len(rel) < 3:
         rel += [x for x in products if x.get('id') != pid and x not in rel][:3 - len(rel)]
+    cat = {x['id']: x for x in products}
+    qty_offers = []
+    for r in qty_rules_list():
+        if not r.get('active', True):
+            continue
+        sc = r.get('scope') or 'all'
+        if sc == 'product' and str(r.get('target') or '') != str(pid):
+            continue
+        if sc == 'category' and str(r.get('target') or '') != str(p.get('category') or ''):
+            continue
+        try:
+            qty_offers.append({'minQty': int(r.get('minQty') or 2), 'percent': float(r.get('percent') or 0)})
+        except Exception:
+            continue
+    qty_offers.sort(key=lambda x: x['minQty'])
+    bundles_for = []
+    for b in bundles_list():
+        if not b.get('active', True):
+            continue
+        comps = bundle_components(b, cat)
+        if not any(c['productId'] == pid for c in comps):
+            continue
+        full = round(sum(c['price'] * c['qty'] for c in comps), 2)
+        try:
+            bprice = float(b.get('price') or 0)
+        except Exception:
+            bprice = 0
+        if bprice <= 0 or bprice >= full:
+            continue
+        bundles_for.append({'id': b.get('id'), 'name': b.get('name', ''), 'price': bprice,
+                            'full': full, 'save': round(full - bprice, 2), 'items': comps})
     return render_template('product.html', boot=boot_json(), settings=settings_all(), p=p, rating=summ.get(pid, {'avg': 0, 'count': 0}),
-                           reviews=review_rows(pid)[:30], related=rel, base=PUBLIC_BASE())
+                           reviews=review_rows(pid)[:30], related=rel, base=PUBLIC_BASE(),
+                           qty_offers=qty_offers, bundles_for=bundles_for)
 
 
 @app.get('/support')
@@ -1989,6 +2062,918 @@ if ADMIN_ENABLED:
         e = need_admin()
         if e: return e
         return jsonify(log=kv_get('notify_log') or [])
+
+
+
+# =====================================================================
+# v9: add-ons — auto delivery, bundles + quantity discounts, coupons,
+#     loyalty points, abandoned-cart recovery
+# =====================================================================
+
+DEFAULT_ADDONS = {
+    'delivery': {'enabled': True},
+    'coupons': {'enabled': True},
+    'bundles': {'enabled': True},
+    'qty': {'enabled': True},
+    'loyalty': {'enabled': True, 'earnPerEGP': 0.05, 'pointValue': 0.05, 'minRedeem': 100},
+    'recovery': {'enabled': True, 'discountPercent': 5, 'discountDays': 3, 'hours': 3},
+}
+
+
+def init_db_v9():
+    run('CREATE TABLE IF NOT EXISTS loyalty (id TEXT PRIMARY KEY, uid TEXT NOT NULL, data TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)')
+    run('CREATE TABLE IF NOT EXISTS deliveries (id TEXT PRIMARY KEY, oid TEXT NOT NULL, data TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)')
+
+
+init_db_v9()
+
+
+def addons_all():
+    """Add-on settings merged with defaults so old rows keep working."""
+    a = kv_get('addons') or {}
+    if not isinstance(a, dict):
+        a = {}
+    for k, v in DEFAULT_ADDONS.items():
+        if isinstance(v, dict):
+            cur = a.setdefault(k, {})
+            if not isinstance(cur, dict):
+                cur = {}
+                a[k] = cur
+            for k2, v2 in v.items():
+                cur.setdefault(k2, v2)
+        else:
+            a.setdefault(k, v)
+    return a
+
+
+def addons_save(a):
+    kv_set('addons', a)
+
+
+def coupons_list():
+    return [c for c in (kv_get('coupons') or []) if isinstance(c, dict)]
+
+
+def coupon_find(code):
+    code = (code or '').strip().upper()
+    if not code:
+        return None
+    return next((c for c in coupons_list() if (c.get('code') or '').strip().upper() == code), None)
+
+
+def _today():
+    return time.strftime('%Y-%m-%d', time.gmtime(time.time() + 2 * 3600))
+
+
+def coupon_validate(c, base):
+    """Return (ok, arabic_error, amount)."""
+    if not c:
+        return False, 'كود الخصم غير موجود', 0
+    if not c.get('active', True):
+        return False, 'الكود ده متوقف', 0
+    today = _today()
+    start = (c.get('start') or '').strip()
+    end = (c.get('end') or '').strip()
+    if start and today < start:
+        return False, 'الكود لسه ما بدأش (يبدأ %s)' % start, 0
+    if end and today > end:
+        return False, 'الكود انتهت صلاحيته', 0
+    try:
+        limit = int(c.get('limit') or 0)
+    except Exception:
+        limit = 0
+    try:
+        used = int(c.get('used') or 0)
+    except Exception:
+        used = 0
+    if limit > 0 and used >= limit:
+        return False, 'الكود خلص عدد مرات استخدامه', 0
+    try:
+        pct = float(c.get('percent') or 0)
+    except Exception:
+        pct = 0
+    if pct <= 0:
+        return False, 'الكود مش متظبط صح', 0
+    amount = round(base * min(pct, 100) / 100.0, 2)
+    try:
+        cap = float(c.get('cap') or 0)
+    except Exception:
+        cap = 0
+    if cap > 0:
+        amount = min(amount, cap)
+    if amount <= 0:
+        return False, 'قيمة الخصم صفر', 0
+    return True, '', round(amount, 2)
+
+
+def coupon_bump(code, delta):
+    code = (code or '').strip().upper()
+    if not code:
+        return
+    rows = coupons_list()
+    touched = False
+    for c in rows:
+        if (c.get('code') or '').strip().upper() == code:
+            try:
+                c['used'] = max(0, int(c.get('used') or 0) + delta)
+            except Exception:
+                c['used'] = max(0, delta)
+            touched = True
+    if touched:
+        kv_set('coupons', rows)
+
+
+def qty_rules_list():
+    return [r for r in (kv_get('qtyRules') or []) if isinstance(r, dict)]
+
+
+def qty_percent_for(p, qty):
+    """Best active quantity rule for this product at this qty -> percent."""
+    best = 0.0
+    best_min = 0
+    for r in qty_rules_list():
+        if not r.get('active', True):
+            continue
+        scope = r.get('scope') or 'all'
+        if scope == 'product' and str(r.get('target') or '') != str(p.get('id') or ''):
+            continue
+        if scope == 'category' and str(r.get('target') or '') != str(p.get('category') or ''):
+            continue
+        try:
+            mn = int(r.get('minQty') or 0)
+            pc = float(r.get('percent') or 0)
+        except Exception:
+            continue
+        if mn < 2 or pc <= 0:
+            continue
+        if qty >= mn and pc > best:
+            best = pc
+            best_min = mn
+    return best, best_min
+
+
+def bundles_list():
+    return [b for b in (kv_get('bundles') or []) if isinstance(b, dict)]
+
+
+def bundle_components(b, catalog):
+    out = []
+    for it in (b.get('items') or []):
+        p = catalog.get(it.get('productId'))
+        if not p:
+            continue
+        try:
+            q = int(it.get('qty') or 1)
+        except Exception:
+            q = 1
+        if q < 1:
+            continue
+        out.append({'productId': p['id'], 'name': p.get('name', ''), 'price': float(p.get('price') or 0), 'qty': q})
+    return out
+
+
+def bundle_matches(b, qty_map, catalog):
+    comps = bundle_components(b, catalog)
+    if not comps:
+        return None
+    for c in comps:
+        if qty_map.get(c['productId'], 0) < c['qty']:
+            return None
+    return comps
+
+
+def quote_cart(raw_items, coupon_code='', points=0, user=None):
+    """Authoritative cart pricing: quantity rules, bundles, coupon, points, shipping."""
+    addons = addons_all()
+    catalog = {p['id']: p for p in (kv_get('products') or []) if isinstance(p, dict)}
+    items = []
+    for it in (raw_items or [])[:50]:
+        if not isinstance(it, dict):
+            continue
+        p = catalog.get(it.get('productId'))
+        try:
+            qty = int(it.get('qty'))
+        except Exception:
+            continue
+        if not p or qty < 1 or qty > 99:
+            continue
+        ptype = p.get('type') or 'physical'
+        if ptype not in ('digital', 'service', 'physical'):
+            ptype = 'physical'
+        items.append({'productId': p['id'], 'name': p.get('name', ''), 'price': float(p.get('price') or 0),
+                      'qty': qty, 'type': ptype, 'category': p.get('category', ''), 'image': p.get('mainImage', '')})
+    if not items:
+        return {'ok': False, 'error': 'السلة فاضية أو المنتجات غير متاحة', 'items': [], 'pricing': {}, 'total': 0, 'shipping': 0}
+
+    subtotal = round(sum(i['price'] * i['qty'] for i in items), 2)
+    qty_disc = 0.0
+    if addons['qty'].get('enabled', True):
+        for i in items:
+            pc, mn = qty_percent_for(catalog.get(i['productId']) or i, i['qty'])
+            if pc > 0:
+                d = round(i['price'] * i['qty'] * min(pc, 100) / 100.0, 2)
+                i['qtyPercent'] = pc
+                i['qtyMin'] = mn
+                i['qtyDiscount'] = d
+                qty_disc += d
+
+    qty_map = {i['productId']: i['qty'] for i in items}
+    bundle_disc = 0.0
+    bundles_applied = []
+    if addons['bundles'].get('enabled', True):
+        for b in bundles_list():
+            if not b.get('active', True):
+                continue
+            comps = bundle_matches(b, qty_map, catalog)
+            if not comps:
+                continue
+            full = round(sum(c['price'] * c['qty'] for c in comps), 2)
+            try:
+                bprice = float(b.get('price') or 0)
+            except Exception:
+                bprice = 0
+            if bprice <= 0 or bprice >= full:
+                continue
+            save = round(full - bprice, 2)
+            bundle_disc += save
+            bundles_applied.append({'id': b.get('id'), 'name': b.get('name', ''), 'amount': save})
+
+    base_after = max(0.0, round(subtotal - qty_disc - bundle_disc, 2))
+
+    coupon_info = {'code': '', 'percent': 0, 'amount': 0}
+    coupon_error = ''
+    if coupon_code and addons['coupons'].get('enabled', True):
+        c = coupon_find(coupon_code)
+        ok, err, amt = coupon_validate(c, base_after)
+        if ok:
+            coupon_info = {'code': (c.get('code') or '').strip().upper(), 'percent': float(c.get('percent') or 0), 'amount': amt}
+        else:
+            coupon_error = err
+    elif coupon_code:
+        coupon_error = 'كود الخصم متوقف حالياً'
+
+    after_coupon = max(0.0, round(base_after - coupon_info['amount'], 2))
+
+    loyalty = addons['loyalty']
+    points_info = {'used': 0, 'amount': 0, 'balance': 0}
+    points_error = ''
+    if user:
+        points_info['balance'] = loyalty_balance(user['id'])
+    pv = float(loyalty.get('pointValue') or 0)
+    if points and user and loyalty.get('enabled', True) and pv > 0:
+        try:
+            want = int(points)
+        except Exception:
+            want = 0
+        want = max(0, min(want, points_info['balance']))
+        try:
+            minr = int(loyalty.get('minRedeem') or 1)
+        except Exception:
+            minr = 1
+        if want and want < minr:
+            points_error = 'أقل عدد نقاط للاستبدال %d نقطة' % minr
+            want = 0
+        if want > 0:
+            amount = min(after_coupon, round(want * pv, 2))
+            used = int(round(amount / pv)) if pv else 0
+            points_info = {'used': used, 'amount': round(used * pv, 2), 'balance': points_info['balance']}
+    elif points and not user:
+        points_error = 'سجّل دخول عشان تستخدم نقاطك'
+
+    after_points = max(0.0, round(after_coupon - points_info['amount'], 2))
+
+    has_physical = any(i['type'] == 'physical' for i in items)
+    s = kv_get('settings') or {}
+    ship_cfg = s.get('shipping') or {}
+    shipping = 0
+    if has_physical and ship_cfg.get('enabled', True):
+        try:
+            shipping = max(0, int(ship_cfg.get('flat') or 0))
+        except Exception:
+            shipping = 0
+
+    total = round(after_points + shipping, 2)
+    pricing = {
+        'subtotal': subtotal,
+        'qtyDiscount': round(qty_disc, 2),
+        'bundleDiscount': round(bundle_disc, 2),
+        'bundles': bundles_applied,
+        'coupon': coupon_info,
+        'points': {'used': points_info['used'], 'amount': points_info['amount']},
+        'shipping': shipping,
+        'total': total,
+    }
+    return {'ok': True, 'items': items, 'pricing': pricing, 'shipping': shipping, 'total': total,
+            'couponError': coupon_error, 'pointsError': points_error, 'pointsBalance': points_info['balance']}
+
+
+def loyalty_entries(uid):
+    rows = run('SELECT data FROM loyalty WHERE uid=? ORDER BY created DESC LIMIT 500', (uid,), 'all')
+    out = []
+    for r in rows:
+        try:
+            e = json.loads(r[0])
+        except Exception:
+            continue
+        out.append(e)
+    return out
+
+
+def loyalty_balance(uid):
+    try:
+        return int(sum(int(e.get('delta') or 0) for e in loyalty_entries(uid)))
+    except Exception:
+        return 0
+
+
+def loyalty_add(uid, delta, reason, oid=None):
+    if not uid or not delta:
+        return
+    run('INSERT INTO loyalty (id, uid, data, created) VALUES (?, ?, ?, ?)',
+        ('L-' + secrets.token_hex(8), uid,
+         json.dumps({'delta': int(delta), 'reason': reason, 'orderId': oid, 'ts': time.time()}, ensure_ascii=False),
+         time.time()))
+
+
+def award_points(o):
+    """Give loyalty points once per paid order."""
+    a = addons_all()['loyalty']
+    if not a.get('enabled', True):
+        return 0
+    uid = o.get('userId')
+    if not uid:
+        return 0
+    if any(e.get('orderId') == o['id'] and e.get('reason') == 'earn' for e in loyalty_entries(uid)):
+        return 0
+    try:
+        rate = float(a.get('earnPerEGP') or 0)
+    except Exception:
+        rate = 0
+    base = float(o.get('total') or 0) - float(o.get('shipping') or 0)
+    pts = int(max(0, base) * rate)
+    if pts <= 0:
+        return 0
+    loyalty_add(uid, pts, 'earn', o['id'])
+    o['pointsEarned'] = pts
+    try:
+        add_notif(uid, 'كسبت %d نقطة ولاء 🎁' % pts, 'من طلب %s — تقدر تستخدمها كخصم في طلبك الجاي.' % o['id'], o['id'])
+    except Exception:
+        pass
+    return pts
+
+
+def reverse_rewards(o):
+    """Order cancelled/rejected: give back spent points, take back earned ones, free the coupon."""
+    uid = o.get('userId')
+    pricing = o.get('pricing') or {}
+    if uid:
+        used = int((pricing.get('points') or {}).get('used') or 0)
+        if used and not any(e.get('orderId') == o['id'] and e.get('reason') == 'refund' for e in loyalty_entries(uid)):
+            loyalty_add(uid, used, 'refund', o['id'])
+        earned = int(o.get('pointsEarned') or 0)
+        if earned and not any(e.get('orderId') == o['id'] and e.get('reason') == 'reverse' for e in loyalty_entries(uid)):
+            loyalty_add(uid, -earned, 'reverse', o['id'])
+    code = (pricing.get('coupon') or {}).get('code') or o.get('couponCode') or ''
+    if code and not o.get('couponReleased'):
+        coupon_bump(code, -1)
+        o['couponReleased'] = True
+
+
+def auto_deliver(o, note=''):
+    """Confirm payment -> issue protected download links and email the buyer when possible."""
+    o.setdefault('downloads', [])
+    before = len(o['downloads'])
+    issue_tokens(o)
+    dls = o.get('downloads') or []
+    kinds = {it.get('type') for it in o.get('items', [])}
+    digital = 'digital' in kinds
+    deliverable = len(dls) > before or bool(dls)
+    now = time.time()
+    o['deliveredAt'] = now
+    o['deliveryMode'] = 'auto' if deliverable else 'manual'
+    o['needsManualDelivery'] = bool(digital and not deliverable)
+    if deliverable and kinds and kinds <= {'digital'}:
+        o['status'] = 'completed'
+        o.setdefault('history', []).append({'status': 'completed', 'ts': now, 'note': 'تسليم رقمي تلقائي بعد تأكيد الدفع'})
+    try:
+        run('INSERT INTO deliveries (id, oid, data, created) VALUES (?, ?, ?, ?)',
+            ('D-' + secrets.token_hex(8), o['id'],
+             json.dumps({'at': now, 'auto': True, 'links': [{'name': d.get('name'), 'token': d.get('token')} for d in dls],
+                         'email': '', 'note': note or ''}, ensure_ascii=False), now))
+    except Exception:
+        pass
+    if o.get('userId'):
+        try:
+            if dls:
+                add_notif(o['userId'], 'مشترياتك الرقمية جاهزة 🎉', 'طلب %s — روابط التحميل في صفحة مشترياتي.' % o['id'], o['id'])
+            elif digital:
+                add_notif(o['userId'], 'تم تأكيد دفع طلبك %s' % o['id'], 'جاري تجهيز التسليم.', o['id'])
+        except Exception:
+            pass
+    email_status = 'none'
+    if o.get('email'):
+        try:
+            if dls:
+                lines = '\n'.join('%s — %s/dl/%s' % (d.get('name', ''), PUBLIC_BASE(), d.get('token')) for d in dls)
+                html = ('<div dir="rtl" style="font-family:Cairo,Arial,sans-serif;font-size:15px;line-height:1.9">'
+                        '<p>أهلاً %s،</p><p>تم تأكيد الدفع لطلبك <b>%s</b> ومشترياتك جاهزة.</p><ul>%s</ul>'
+                        '<p style="color:#666;font-size:13px">الروابط خاصة بك، من فضلك متشاركهاش.</p></div>'
+                        % (_html.escape(o.get('customerName', '')), o['id'],
+                           ''.join('<li><a href="%s/dl/%s">%s</a></li>' % (PUBLIC_BASE(), d.get('token'), _html.escape(d.get('name', ''))) for d in dls)))
+                email_status = email_buyer(o['email'], 'طلبك %s جاهز للتحميل' % o['id'],
+                                           'أهلاً %s،\nتم تأكيد الدفع لطلبك %s.\nروابط التحميل:\n%s\n\nالروابط خاصة بك، من فضلك متشاركهاش.\n%s'
+                                           % (o.get('customerName', ''), o['id'], lines, PUBLIC_BASE()), html)
+            else:
+                email_status = email_buyer(o['email'], 'تم تأكيد دفع طلبك %s' % o['id'],
+                                           'أهلاً %s،\nتم تأكيد الدفع لطلبك %s. جاري تجهيز التسليم وهتلاقي التفاصيل في صفحة مشترياتي:\n%s/my'
+                                           % (o.get('customerName', ''), o['id'], PUBLIC_BASE()))
+        except Exception:
+            email_status = 'failed'
+    o['deliveryEmail'] = email_status or 'none'
+    if digital and not deliverable:
+        try:
+            notify_owner('طلب %s محتاج تسليم يدوي' % o['id'],
+                         'تم تأكيد الدفع لكن مفيش ملف أو كود مربوط بالمنتج. ارفع الملف من صفحة الطلب أو اكتب الكود في ملاحظة التسليم.',
+                         o)
+        except Exception:
+            pass
+    return {'links': dls, 'delivered': deliverable, 'email': o['deliveryEmail']}
+
+
+def recovery_link(c, code=''):
+    items = [{'p': i['productId'], 'q': i['qty']} for i in c.get('items', [])]
+    raw = json.dumps(items, separators=(',', ':')).encode()
+    tok = base64.urlsafe_b64encode(raw).decode().rstrip('=')
+    url = '%s/?cart=%s' % (PUBLIC_BASE(), tok)
+    if code:
+        url += '&code=' + _urlparse.quote(code)
+    return url
+
+
+def recovery_message(c, link, code=''):
+    s = settings_all()
+    store = s.get('storeName') or 'المتجر'
+    lines = '\n'.join('• %s × %d' % (i['name'], i['qty']) for i in c.get('items', []))
+    name = c.get('name') or 'عميلنا العزيز'
+    msg = 'أهلاً %s 👋\nسلة مشترياتك في %s مستنياك:\n%s\nالإجمالي: %s ج.م\n\nكمّل طلبك من هنا:\n%s' % (
+        name, store, lines, money(c.get('total') or 0), link)
+    if code:
+        msg += '\n\nوخد خصم إضافي بكود: %s' % code
+    return msg
+
+
+def wa_share_link(phone, text):
+    p = _re.sub(r'\D', '', phone or '')
+    if p.startswith('0'):
+        p = '20' + p[1:]
+    if not p:
+        return ''
+    return 'https://wa.me/%s?text=%s' % (p, _urlparse.quote(text))
+
+
+def tg_share_link(text, link=''):
+    if link:
+        return 'https://t.me/share/url?url=%s&text=%s' % (_urlparse.quote(link), _urlparse.quote(text))
+    return 'https://t.me/share/url?url=%s' % _urlparse.quote(text)
+
+
+# ---------------- buyer-side add-on routes ----------------
+@app.post('/api/cart/quote')
+def api_cart_quote():
+    if limited('quote:' + ip(), 120, 600):
+        return jsonify(error='محاولات كثيرة، حاول لاحقاً'), 429
+    d = request.get_json(silent=True) or {}
+    user = current_user()
+    q = quote_cart(d.get('items') or [], d.get('coupon') or '', d.get('points') or 0, user)
+    return jsonify(q)
+
+
+@app.get('/api/loyalty')
+def api_loyalty():
+    user = current_user()
+    if not user:
+        return jsonify(error='unauthorized', login=True), 401
+    a = addons_all()['loyalty']
+    bal = loyalty_balance(user['id'])
+    hist = []
+    for e in loyalty_entries(user['id'])[:20]:
+        hist.append({'delta': e.get('delta'), 'reason': e.get('reason'), 'orderId': e.get('orderId'), 'ts': e.get('ts')})
+    return jsonify(balance=bal, value=round(bal * float(a.get('pointValue') or 0), 2),
+                   pointValue=float(a.get('pointValue') or 0), earnPerEGP=float(a.get('earnPerEGP') or 0),
+                   minRedeem=int(a.get('minRedeem') or 1), enabled=bool(a.get('enabled', True)), history=hist)
+
+
+# ---------------- admin add-on routes ----------------
+if ADMIN_ENABLED:
+    b9 = '/' + ADMIN_PATH
+
+    @app.get(b9 + '/api/addons')
+    def a9_addons():
+        e = need_admin()
+        if e:
+            return e
+        cat = {p['id']: p for p in (kv_get('products') or []) if isinstance(p, dict)}
+        rec = []
+        for c in cart_rows():
+            rec.append(c)
+        users = []
+        for uid, data in run('SELECT id, data FROM users ORDER BY created DESC LIMIT 500', (), 'all'):
+            try:
+                u = json.loads(data)
+            except Exception:
+                continue
+            bal = loyalty_balance(uid)
+            if bal:
+                users.append({'id': uid, 'name': u.get('name', ''), 'email': u.get('email', ''), 'balance': bal})
+        users.sort(key=lambda x: -x['balance'])
+        dels = []
+        for did, oid, data, created in run('SELECT id, oid, data, created FROM deliveries ORDER BY created DESC LIMIT 30', (), 'all'):
+            try:
+                dd = json.loads(data)
+            except Exception:
+                dd = {}
+            dels.append({'id': did, 'orderId': oid, 'at': created, 'links': dd.get('links') or [], 'email': dd.get('email', '')})
+        s = settings_all()
+        em = (s.get('notify') or {}).get('email') or {}
+        return jsonify(addons=addons_all(), coupons=coupons_list(), bundles=bundles_list(), qtyRules=qty_rules_list(),
+                       loyaltyUsers=users, deliveries=dels, recovery=rec,
+                       mailReady=bool(em.get('enabled') and (em.get('user') or em.get('apikey'))),
+                       npReady=bool(NP_KEY and NP_IPN_SECRET),
+                       categories=sorted({p.get('category') for p in cat.values() if p.get('category')}),
+                       products=[{'id': p['id'], 'name': p.get('name', ''), 'price': p.get('price', 0), 'category': p.get('category', '')} for p in cat.values()])
+
+    @app.put(b9 + '/api/addons')
+    def a9_addons_put():
+        e = need_admin()
+        if e:
+            return e
+        d = request.get_json(silent=True) or {}
+        cur = addons_all()
+        for k in ('delivery', 'coupons', 'bundles', 'qty', 'loyalty', 'recovery'):
+            if isinstance(d.get(k), dict):
+                cur.setdefault(k, {}).update(d[k])
+        addons_save(cur)
+        return jsonify(ok=True, addons=cur)
+
+    @app.post(b9 + '/api/coupons')
+    def a9_coupon_save():
+        e = need_admin()
+        if e:
+            return e
+        d = request.get_json(silent=True) or {}
+        code = (clean(d.get('code'), 40) or '').upper().replace(' ', '')
+        if not code:
+            code = 'SAVE-' + secrets.token_hex(2).upper()
+        try:
+            pct = float(d.get('percent') or 0)
+        except Exception:
+            pct = 0
+        if pct <= 0 or pct > 100:
+            return jsonify(error='نسبة الخصم لازم تكون بين 1 و 100'), 400
+        try:
+            cap = float(d.get('cap') or 0)
+        except Exception:
+            cap = 0
+        try:
+            limit = int(d.get('limit') or 0)
+        except Exception:
+            limit = 0
+        rows = coupons_list()
+        existing = next((c for c in rows if (c.get('code') or '').upper() == code), None)
+        item = {
+            'id': (existing or {}).get('id') or ('C-' + secrets.token_hex(5)),
+            'code': code, 'percent': pct, 'cap': max(0, cap), 'limit': max(0, limit),
+            'start': clean(d.get('start'), 10), 'end': clean(d.get('end'), 10),
+            'active': bool(d.get('active', True)), 'used': int((existing or {}).get('used') or 0),
+            'created': (existing or {}).get('created') or time.time(),
+        }
+        if existing:
+            rows = [item if c is existing else c for c in rows]
+        else:
+            rows.insert(0, item)
+        kv_set('coupons', rows)
+        return jsonify(ok=True, coupon=item, coupons=rows)
+
+    @app.delete(b9 + '/api/coupons/<cid>')
+    def a9_coupon_del(cid):
+        e = need_admin()
+        if e:
+            return e
+        kv_set('coupons', [c for c in coupons_list() if c.get('id') != cid])
+        return jsonify(ok=True)
+
+    @app.post(b9 + '/api/bundles')
+    def a9_bundle_save():
+        e = need_admin()
+        if e:
+            return e
+        d = request.get_json(silent=True) or {}
+        cat = {p['id']: p for p in (kv_get('products') or []) if isinstance(p, dict)}
+        items = []
+        for it in (d.get('items') or [])[:20]:
+            pid = clean(it.get('productId'), 80)
+            if pid not in cat:
+                continue
+            try:
+                q = int(it.get('qty') or 1)
+            except Exception:
+                q = 1
+            if q < 1:
+                continue
+            items.append({'productId': pid, 'qty': q})
+        if len(items) < 2:
+            return jsonify(error='الباقة لازم فيها منتجين على الأقل'), 400
+        try:
+            price = float(d.get('price') or 0)
+        except Exception:
+            price = 0
+        full = sum(float(cat[i['productId']].get('price') or 0) * i['qty'] for i in items)
+        if price <= 0:
+            price = round(full * 0.9, 2)
+        if price >= full:
+            return jsonify(error='سعر الباقة لازم يكون أقل من مجموع أسعار المنتجات (%s ج.م)' % money(full)), 400
+        rows = bundles_list()
+        bid = clean(d.get('id'), 40)
+        existing = next((b for b in rows if b.get('id') == bid), None) if bid else None
+        item = {'id': (existing or {}).get('id') or ('B-' + secrets.token_hex(4)),
+                'name': clean(d.get('name'), 80) or 'باقة', 'price': round(price, 2), 'items': items,
+                'active': bool(d.get('active', True)), 'created': (existing or {}).get('created') or time.time()}
+        if existing:
+            rows = [item if b is existing else b for b in rows]
+        else:
+            rows.insert(0, item)
+        kv_set('bundles', rows)
+        return jsonify(ok=True, bundle=item, bundles=rows)
+
+    @app.delete(b9 + '/api/bundles/<bid>')
+    def a9_bundle_del(bid):
+        e = need_admin()
+        if e:
+            return e
+        kv_set('bundles', [b for b in bundles_list() if b.get('id') != bid])
+        return jsonify(ok=True)
+
+    @app.post(b9 + '/api/qty-rules')
+    def a9_qty_save():
+        e = need_admin()
+        if e:
+            return e
+        d = request.get_json(silent=True) or {}
+        scope = d.get('scope') if d.get('scope') in ('product', 'category', 'all') else 'all'
+        target = clean(d.get('target'), 80) if scope != 'all' else ''
+        try:
+            mn = int(d.get('minQty') or 2)
+        except Exception:
+            mn = 2
+        try:
+            pct = float(d.get('percent') or 0)
+        except Exception:
+            pct = 0
+        if mn < 2 or pct <= 0 or pct > 100:
+            return jsonify(error='الحد الأدنى 2 قطعة والنسبة بين 1 و 100'), 400
+        if scope != 'all' and not target:
+            return jsonify(error='اختار المنتج أو القسم'), 400
+        rows = qty_rules_list()
+        rid = clean(d.get('id'), 40)
+        existing = next((r for r in rows if r.get('id') == rid), None) if rid else None
+        item = {'id': (existing or {}).get('id') or ('Q-' + secrets.token_hex(4)), 'scope': scope, 'target': target,
+                'minQty': mn, 'percent': pct, 'active': bool(d.get('active', True)),
+                'created': (existing or {}).get('created') or time.time()}
+        if existing:
+            rows = [item if r is existing else r for r in rows]
+        else:
+            rows.insert(0, item)
+        kv_set('qtyRules', rows)
+        return jsonify(ok=True, rule=item, qtyRules=rows)
+
+    @app.delete(b9 + '/api/qty-rules/<rid>')
+    def a9_qty_del(rid):
+        e = need_admin()
+        if e:
+            return e
+        kv_set('qtyRules', [r for r in qty_rules_list() if r.get('id') != rid])
+        return jsonify(ok=True)
+
+    @app.post(b9 + '/api/orders/<oid>/redeliver')
+    def a9_redeliver(oid):
+        e = need_admin()
+        if e:
+            return e
+        o = get_order(oid)
+        if not o:
+            return jsonify(error='not found'), 404
+        res = auto_deliver(o, 'إعادة تسليم من الإدارة')
+        save_order(o)
+        return jsonify(ok=True, result=res, order=public_order(o))
+
+    @app.post(b9 + '/api/carts/<uid>/recover')
+    def a9_cart_recover(uid):
+        e = need_admin()
+        if e:
+            return e
+        d = request.get_json(silent=True) or {}
+        c = next((x for x in cart_rows() if x['uid'] == uid), None)
+        if not c:
+            return jsonify(error='السلة فاضية أو اتحولت لطلب'), 404
+        try:
+            pct = float(d.get('percent') if d.get('percent') is not None else addons_all()['recovery'].get('discountPercent') or 0)
+        except Exception:
+            pct = 0
+        code = ''
+        if pct > 0:
+            code = 'BACK-' + secrets.token_hex(2).upper()
+            days = int(addons_all()['recovery'].get('discountDays') or 3)
+            rows = coupons_list()
+            rows.insert(0, {'id': 'C-' + secrets.token_hex(5), 'code': code, 'percent': pct, 'cap': 0, 'limit': 1,
+                            'start': _today(), 'end': time.strftime('%Y-%m-%d', time.gmtime(time.time() + 2 * 3600 + days * 86400)),
+                            'active': True, 'used': 0, 'created': time.time(), 'recovery': True})
+            kv_set('coupons', rows)
+        link = recovery_link(c, code)
+        msg = recovery_message(c, link, code)
+        row = run('SELECT data FROM carts WHERE uid=?', (uid,), 'one')
+        if row:
+            try:
+                dd = json.loads(row[0])
+            except Exception:
+                dd = {}
+            dd['recovery'] = {'code': code, 'link': link, 'at': time.time()}
+            dd['reminded'] = int(dd.get('reminded') or 0) + 1
+            run('UPDATE carts SET data=? WHERE uid=?', (json.dumps(dd, ensure_ascii=False), uid))
+        return jsonify(ok=True, message=msg, link=link, coupon=code,
+                       whatsapp=wa_share_link(c.get('phone'), msg), telegram=tg_share_link(msg, link),
+                       email=c.get('email') or '', phone=c.get('phone') or '')
+
+
+
+# =====================================================================
+# v10: NOWPayments crypto gateway (invoice + signed IPN webhook)
+# =====================================================================
+NP_API = (os.environ.get('NOWPAYMENTS_API_BASE') or 'https://api.nowpayments.io').rstrip('/')
+NP_KEY = (os.environ.get('NOWPAYMENTS_API_KEY') or '').strip()
+NP_IPN_SECRET = (os.environ.get('NOWPAYMENTS_IPN_SECRET') or '').strip()
+NP_PRICE_CUR = (os.environ.get('NOWPAYMENTS_PRICE_CURRENCY') or 'usd').lower()
+try:
+    NP_EGP_PER_USD = float(os.environ.get('NOWPAYMENTS_EGP_PER_USD') or 50)
+except Exception:
+    NP_EGP_PER_USD = 50.0
+
+
+def init_db_v10():
+    run('CREATE TABLE IF NOT EXISTS pay_events (id TEXT PRIMARY KEY, oid TEXT NOT NULL, data TEXT NOT NULL, status TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)')
+
+
+init_db_v10()
+
+
+def np_ready():
+    return bool(NP_KEY and NP_IPN_SECRET)
+
+
+def np_create_invoice(order):
+    """Create a hosted NOWPayments invoice. Returns {ok, id, url, error}."""
+    if not NP_KEY:
+        return {'ok': False, 'error': 'بوابة NOWPayments مش متظبطة (مفتاح API ناقص)'}
+    try:
+        amount = round(float(order.get('total') or 0) / max(NP_EGP_PER_USD, 0.0001), 2)
+    except Exception:
+        amount = 0
+    if amount <= 0:
+        return {'ok': False, 'error': 'قيمة الطلب غير صالحة للدفع'}
+    items = order.get('items') or [{}]
+    body = {
+        'price_amount': amount,
+        'price_currency': NP_PRICE_CUR,
+        'order_id': order['id'],
+        'order_description': ('طلب %s — %s' % (order['id'], items[0].get('name', '')))[:200],
+        'ipn_callback_url': PUBLIC_BASE() + '/api/webhooks/nowpayments',
+        'success_url': PUBLIC_BASE() + '/my?new=' + order['id'],
+        'cancel_url': PUBLIC_BASE() + '/my?new=' + order['id'],
+    }
+    try:
+        req = _urlreq.Request(NP_API + '/v1/invoice', data=json.dumps(body).encode(), method='POST',
+                              headers={'x-api-key': NP_KEY, 'Content-Type': 'application/json'})
+        with _urlreq.urlopen(req, timeout=15) as r:
+            d = json.loads(r.read().decode())
+        if not d.get('invoice_url'):
+            return {'ok': False, 'error': 'NOWPayments رجّع رد غير متوقع'}
+        return {'ok': True, 'id': d.get('id'), 'url': d.get('invoice_url'), 'amount': amount}
+    except Exception as e:
+        return {'ok': False, 'error': 'تعذر إنشاء فاتورة NOWPayments: %s' % str(e)[:160]}
+
+
+def np_signature_ok(raw, sig):
+    """NOWPayments signs the sorted JSON body with HMAC-SHA512 and the IPN secret."""
+    if not NP_IPN_SECRET or not sig:
+        return False
+    try:
+        data = json.loads(raw.decode() if isinstance(raw, (bytes, bytearray)) else raw)
+    except Exception:
+        return False
+    candidates = []
+    for kwargs in ({'sort_keys': True}, {'sort_keys': True, 'separators': (',', ':')}):
+        try:
+            candidates.append(hmac.new(NP_IPN_SECRET.encode(), json.dumps(data, **kwargs).encode(), _hl.sha512).hexdigest())
+        except Exception:
+            continue
+    return any(hmac.compare_digest(sig.strip().lower(), c) for c in candidates)
+
+
+def process_pay_event(eid):
+    """Apply a verified NOWPayments event: mark paid, then run auto-delivery + points."""
+    row = run('SELECT oid, data, status FROM pay_events WHERE id=?', (eid,), 'one')
+    if not row or row[2] == 'done':
+        return
+    try:
+        d = json.loads(row[1])
+    except Exception:
+        run('UPDATE pay_events SET status=? WHERE id=?', ('bad', eid))
+        return
+    oid = str(d.get('order_id') or '')
+    o = get_order(oid)
+    if not o:
+        run('UPDATE pay_events SET status=? WHERE id=?', ('orphan', eid))
+        return
+    st = str(d.get('payment_status') or '').lower()
+    o.setdefault('np_events', []).append({'status': st, 'ts': time.time(), 'payment_id': d.get('payment_id')})
+    o['np_last_status'] = st
+    if st in ('finished', 'confirmed') and o.get('status') in ('pending_payment', 'under_review', 'rejected'):
+        o['status'] = 'paid'
+        o['np_paid_at'] = time.time()
+        o.setdefault('history', []).append({'status': 'paid', 'ts': time.time(), 'note': 'تأكيد دفع تلقائي من NOWPayments (%s)' % st})
+        auto_deliver(o, 'NOWPayments')
+        award_points(o)
+        save_order(o)
+    elif st in ('failed', 'expired', 'refunded'):
+        o.setdefault('history', []).append({'status': o.get('status'), 'ts': time.time(), 'note': 'NOWPayments: %s' % st})
+        save_order(o)
+    else:
+        save_order(o)
+    run('UPDATE pay_events SET status=? WHERE id=?', ('done', eid))
+
+
+@app.post('/api/webhooks/nowpayments')
+def np_webhook():
+    """Answer fast; the signature is checked before anything is trusted."""
+    raw = request.get_data(cache=True) or b''
+    sig = request.headers.get('x-nowpayments-sig', '')
+    if not NP_IPN_SECRET:
+        return jsonify(ok=False, error='ipn secret not configured'), 503
+    if not np_signature_ok(raw, sig):
+        try:
+            log_notify('nowpayments', False, 'IPN مرفوض', 'توقيع غير صحيح')
+        except Exception:
+            pass
+        return jsonify(ok=False, error='bad signature'), 401
+    try:
+        d = json.loads(raw.decode() or '{}')
+    except Exception:
+        return jsonify(ok=False), 400
+    eid = 'P-' + secrets.token_hex(8)
+    try:
+        run('INSERT INTO pay_events (id, oid, data, status, created) VALUES (?, ?, ?, ?, ?)',
+            (eid, str(d.get('order_id') or ''), raw.decode(), 'new', time.time()))
+    except Exception:
+        pass
+    try:
+        threading.Thread(target=process_pay_event, args=(eid,), daemon=True).start()
+    except Exception:
+        process_pay_event(eid)
+    return jsonify(ok=True), 200
+
+
+@app.get('/api/orders/<oid>/np-status')
+def np_order_status(oid):
+    user, o = own_order(oid)
+    if not user:
+        return jsonify(error='unauthorized', login=True), 401
+    if not o:
+        return jsonify(error='not found'), 404
+    if o.get('status') in ('pending_payment', 'under_review'):
+        rows = run("SELECT id FROM pay_events WHERE oid=? AND status='new' ORDER BY created LIMIT 5", (oid,), 'all') or []
+        for r in rows:
+            try:
+                process_pay_event(r[0])
+            except Exception:
+                pass
+    o = get_order(oid) or o
+    return jsonify(status=o.get('status'), npStatus=o.get('np_last_status', ''), invoiceUrl=o.get('np_invoice_url', ''))
+
+
+@app.get('/api/cron/payments')
+def cron_payments():
+    key = request.args.get('key') or ''
+    expected = os.environ.get('CRON_KEY') or ''
+    if request.headers.get('x-vercel-cron') != '1' and (not expected or key != expected):
+        abort(403)
+    rows = run("SELECT id FROM pay_events WHERE status='new' AND created < ? ORDER BY created LIMIT 50", (time.time() - 30,), 'all') or []
+    done = 0
+    for r in rows:
+        try:
+            process_pay_event(r[0])
+            done += 1
+        except Exception:
+            pass
+    return jsonify(ok=True, processed=done)
 
 
 if __name__ == '__main__':
