@@ -79,7 +79,7 @@
       <span class="brand-logo" id="brandLogo"><svg class="ico" style="font-size:19px"><use href="#i-bolt"/></svg></span>
       <span>
         <span class="brand-name" id="brandName">نوفا ستور</span>
-        <span class="brand-tag">جودة مضمونة • تسليم فوري</span>
+        <span class="brand-tag">جودة مضمونة • تسليم بعد الدفع</span>
       </span>
     </a>
     <nav class="head-nav">
@@ -126,7 +126,7 @@
         <a href="#how" class="btn btn-ghost"><svg class="ico"><use href="#i-play"/></svg> إزاي تشتري؟</a>
       </div>
       <div class="hero-trust">
-        <div><span class="ic"><svg class="ico"><use href="#i-bolt"/></svg></span><b>تسليم فوري</b><span>للمنتجات الرقمية بعد الدفع</span></div>
+        <div><span class="ic"><svg class="ico"><use href="#i-bolt"/></svg></span><b>تسليم فوري بعد تأكيد الدفع</b><span>للمنتجات الرقمية</span></div>
         <div><span class="ic"><svg class="ico"><use href="#i-wallet"/></svg></span><b>دفع مرن</b><span id="heroPayText">فودافون كاش • USDT TRC20 • TON</span></div>
         <div><span class="ic"><svg class="ico"><use href="#i-headset"/></svg></span><b>دعم مباشر</b><span>متابعة طلبك خطوة بخطوة</span></div>
       </div>
@@ -315,9 +315,9 @@
       <div>
         <div class="foot-brand">
           <span class="brand-logo" id="footLogo"><svg class="ico" style="font-size:17px"><use href="#i-bolt"/></svg></span>
-          <span><span class="brand-name" id="footName" style="font-size:16px">نوفا ستور</span><span class="brand-tag" style="display:block">جودة مضمونة • تسليم فوري</span></span>
+          <span><span class="brand-name" id="footName" style="font-size:16px">نوفا ستور</span><span class="brand-tag" style="display:block">جودة مضمونة • تسليم بعد الدفع</span></span>
         </div>
-        <p class="foot-about">متجر إلكتروني بيقدم منتجات وخدمات رقمية ومنتجات أصلية مختارة، بدفع مرن وتسليم فوري ودعم مباشر.</p>
+        <p class="foot-about">متجر إلكتروني بيقدم منتجات وخدمات رقمية ومنتجات أصلية مختارة، بدفع مرن وتسليم فوري بعد تأكيد الدفع ودعم مباشر.</p>
         <div class="foot-pay">
           <span class="pay-chip">فودافون كاش</span><span class="pay-chip">USDT TRC20</span><span class="pay-chip">TON</span>
         </div>
@@ -506,7 +506,7 @@ function applySettings(){
 }
 
 const MQ = [
-  ['bolt','تسليم فوري للمنتجات الرقمية'], ['shield','دفع آمن ومراجعة يدوية'], ['wallet','فودافون كاش • USDT TRC20 • TON'],
+  ['bolt','تسليم فوري بعد تأكيد الدفع'], ['shield','دفع آمن ومراجعة يدوية'], ['wallet','فودافون كاش • USDT TRC20 • TON'],
   ['headset','دعم مباشر على واتساب'], ['refresh','استبدال للملفات التالفة'], ['dl','ملفات وسكريبتات جاهزة'],
   ['gift','عروض وخصومات مستمرة'], ['check','تقييمات حقيقية من العملاء']
 ];
@@ -555,7 +555,7 @@ function cardHtml(p, i){
   const r = ratingOf(p);
   const off = p.oldPrice && p.oldPrice>p.price ? Math.round((1-p.price/p.oldPrice)*100) : 0;
   const img = imgOf(p);
-  const badge = (p.type==='digital' ? '<span class="p-badge digital">'+ico('bolt')+' تسليم فوري</span>' : (p.type==='service'?'<span class="p-badge service">'+ico('spark')+' خدمة</span>':''));
+  const badge = (p.type==='digital' ? '<span class="p-badge digital">'+ico('bolt')+' تسليم بعد تأكيد الدفع</span>' : (p.type==='service'?'<span class="p-badge service">'+ico('spark')+' خدمة</span>':''));
   const stockN = (p.stock==null || p.stock==='') ? null : Number(p.stock);
   const stockBadge = stockN===null ? '' : (stockN>0 ? '<span class="p-badge stock">متوفر '+stockN+'</span>' : '<span class="p-badge out">خلص</span>');
   const isFav = wish.indexOf(p.id)>-1;
