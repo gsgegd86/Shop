@@ -380,6 +380,7 @@
         </div>
         <div class="field" id="notesBlock" style="display:none"><label>تفاصيل الخدمة المطلوبة</label><textarea id="custNotes" placeholder="اشرح المطلوب بالتفصيل، وتقدر ترفع ملف توضيحي بعد الطلب من مشترياتي"></textarea></div>
         <div class="field"><label>طريقة الدفع *</label><div class="pay-list" id="payList"></div></div>
+        <div class="field" id="payInfoBox" style="display:none"><div id="payInfo"></div></div>
         <div class="field" id="deliveryBlock"><label>طريقة استلام المنتج</label>
           <select id="custDch" onchange="document.getElementById('dchWrap').style.display=this.value==='site'?'none':''"><option value="site">على الموقع (صفحة طلباتي)</option><option value="telegram">تيليجرام</option><option value="whatsapp">واتساب</option></select>
           <div id="dchWrap" style="display:none"><input id="custDcontact" placeholder="يوزر تيليجرام أو رقم واتساب" style="margin-top:8px" maxlength="80"></div></div>
@@ -686,6 +687,7 @@ function renderPayments(){
   if (!on.length){
     $('payList').innerHTML = '<div style="font-size:12px;color:var(--bad);font-weight:800;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);padding:11px;border-radius:12px">الدفع مش متاح حالياً، كلمنا على واتساب ونرتب معاك.</div>';
     $('submitBtn').disabled = true; $('submitBtn').style.opacity = .55;
+    renderPayInfo('');
     return;
   }
   $('submitBtn').disabled = false; $('submitBtn').style.opacity = 1;
@@ -693,8 +695,30 @@ function renderPayments(){
     const nm = names[k] || [S.payments[k].title||k,''];
     return '<label class="pay-opt'+(i===0?' on':'')+'" onclick="pickPay(this)"><input type="radio" name="pay" value="'+k+'" '+(i===0?'checked':'')+'><span><b>'+esc(nm[0])+'</b><small>'+esc(nm[1])+'</small></span></label>';
   }).join('');
+  renderPayInfo(on[0]);
 }
-function pickPay(el){ document.querySelectorAll('.pay-opt').forEach(x=>x.classList.remove('on')); el.classList.add('on'); }
+function payInfoHtml(k){
+  const p = (S.payments||{})[k]||{};
+  if (!p.number) return '';
+  const label = k==='instapay' ? 'حوّل على رقم انستاباي' : (k==='crypto' ? 'حوّل على محفظة USDT' : 'حوّل على رقم المحفظة');
+  return '<div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);border-radius:12px;padding:11px">'
+   + '<div style="font-size:11px;font-weight:800;color:var(--ink-3);margin-bottom:5px">'+label+'</div>'
+   + '<div dir="ltr" style="font-size:16px;font-weight:900;letter-spacing:.4px;color:var(--ink);text-align:right;user-select:all">'+esc(p.number)+'</div>'
+   + (p.instructions ? '<div style="font-size:11px;color:var(--ink-3);margin-top:6px;line-height:1.7">'+esc(p.instructions)+'</div>' : '')
+   + '</div>';
+}
+function renderPayInfo(k){
+  const box = $('payInfoBox'), inner = $('payInfo');
+  if (!box || !inner) return;
+  const h = k ? payInfoHtml(k) : '';
+  inner.innerHTML = h; box.style.display = h ? '' : 'none';
+}
+function pickPay(el){
+  document.querySelectorAll('.pay-opt').forEach(x=>x.classList.remove('on'));
+  el.classList.add('on');
+  const r = el.querySelector('input[name="pay"]');
+  renderPayInfo(r ? r.value : '');
+}
 function flyToCart(src){
   if (!src || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const target = $('navWish').getBoundingClientRect();
