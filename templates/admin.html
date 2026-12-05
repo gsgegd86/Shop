@@ -974,32 +974,31 @@
 
             <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
               <label class="flex items-center justify-between cursor-pointer">
-                <span class="font-black flex items-center gap-2"><i class="fa-solid fa-building-columns text-emerald-500"></i> انستاباي (InstaPay)</span>
-                <input type="checkbox" id="payInstapayOn" class="w-5 h-5 accent-rose-600" />
+                <span class="font-black flex items-center gap-2"><i class="fa-brands fa-bitcoin text-emerald-500"></i> USDT (TRC20)</span>
+                <input type="checkbox" id="payUsdtOn" class="w-5 h-5 accent-rose-600" />
               </label>
               <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">عنوان الحساب / رقم الموبايل على انستاباي</label>
-                <input type="text" id="payInstapayAddr" dir="ltr" placeholder="name@instapay أو 010xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+                <label class="block text-xs font-bold text-zinc-400 mb-1">عنوان محفظة USDT على شبكة TRC20</label>
+                <input type="text" id="payUsdtAddr" dir="ltr" placeholder="T..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-zinc-400 mb-1">تعليمات تظهر للعميل (اختياري)</label>
-                <textarea id="payInstapayInst" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
+                <textarea id="payUsdtInst" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
               </div>
             </div>
 
             <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 text-white space-y-3">
               <label class="flex items-center justify-between cursor-pointer">
-                <span class="font-black flex items-center gap-2"><i class="fa-solid fa-bitcoin-sign text-amber-500"></i> كريبتو (Crypto)</span>
-                <input type="checkbox" id="payCryptoOn" class="w-5 h-5 accent-rose-600" />
+                <span class="font-black flex items-center gap-2"><i class="fa-solid fa-gem text-sky-400"></i> TON</span>
+                <input type="checkbox" id="payTonOn" class="w-5 h-5 accent-rose-600" />
               </label>
               <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">المحافظ: سطر لكل عملة (العملة: العنوان)</label>
-                <textarea id="payCryptoWallets" rows="3" dir="ltr" placeholder="USDT (TRC20): TXxxxx...
-BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">عنوان محفظة TON</label>
+                <input type="text" id="payTonAddr" dir="ltr" placeholder="UQ..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-zinc-400 mb-1">تعليمات تظهر للعميل (اختياري)</label>
-                <textarea id="payCryptoInst" rows="2" placeholder="مثال: ابعت رقم العملية (Hash) مع صورة الإيصال" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
+                <textarea id="payTonInst" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary"></textarea>
               </div>
             </div>
           </div>
@@ -2539,7 +2538,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       const filtered = (filter === 'all' ? orders : orders.filter(o => o.status === filter))
         .filter(o => !sq || [o.id, o.customerName, o.phone, o.email, (o.items || []).map(i => i.name).join(' ')].some(v => String(v || '').toLowerCase().includes(sq)));
       const container = document.getElementById('adminOrdersList');
-      const METHOD_NAMES = { vodafone: 'فودافون كاش', instapay: 'انستاباي', crypto: 'كريبتو' };
+      const METHOD_NAMES = { vodafone: 'فودافون كاش', usdt: 'USDT TRC20', ton: 'TON' };
       const TYPE_BADGE = { digital: '<span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-400 font-black">رقمي</span>', service: '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 font-black">خدمة</span>', physical: '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-500/20 text-zinc-400 font-black">مادي</span>' };
 
       if (filtered.length === 0) {
@@ -2904,16 +2903,16 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
     // ==================== PAYMENTS / SHIPPING / CONTACT SETTINGS ====================
     function loadPaymentsForm() {
       const pm = settings.payments || {};
-      const v = pm.vodafone || {}, ip = pm.instapay || {}, cr = pm.crypto || {};
+      const v = pm.vodafone || {}, u = pm.usdt || {}, t = pm.ton || {};
       document.getElementById('payVodafoneOn').checked = !!v.enabled;
       document.getElementById('payVodafoneNumber').value = v.number || '';
-      document.getElementById('payVodafoneInst').value = v.inst || '';
-      document.getElementById('payInstapayOn').checked = !!ip.enabled;
-      document.getElementById('payInstapayAddr').value = ip.addr || '';
-      document.getElementById('payInstapayInst').value = ip.inst || '';
-      document.getElementById('payCryptoOn').checked = !!cr.enabled;
-      document.getElementById('payCryptoWallets').value = cr.wallets || '';
-      document.getElementById('payCryptoInst').value = cr.inst || '';
+      document.getElementById('payVodafoneInst').value = v.instructions || '';
+      document.getElementById('payUsdtOn').checked = !!u.enabled;
+      document.getElementById('payUsdtAddr').value = u.number || '';
+      document.getElementById('payUsdtInst').value = u.instructions || '';
+      document.getElementById('payTonOn').checked = !!t.enabled;
+      document.getElementById('payTonAddr').value = t.number || '';
+      document.getElementById('payTonInst').value = t.instructions || '';
       const sh = settings.shipping || {};
       document.getElementById('shipEnabled').checked = sh.enabled !== false;
       document.getElementById('shipFlat').value = sh.flat || 0;
@@ -2921,9 +2920,9 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
     }
     function savePaymentsSettings() {
       settings.payments = {
-        vodafone: { enabled: document.getElementById('payVodafoneOn').checked, number: document.getElementById('payVodafoneNumber').value.trim(), inst: document.getElementById('payVodafoneInst').value.trim() },
-        instapay: { enabled: document.getElementById('payInstapayOn').checked, addr: document.getElementById('payInstapayAddr').value.trim(), inst: document.getElementById('payInstapayInst').value.trim() },
-        crypto: { enabled: document.getElementById('payCryptoOn').checked, wallets: document.getElementById('payCryptoWallets').value.trim(), inst: document.getElementById('payCryptoInst').value.trim() }
+        vodafone: { enabled: document.getElementById('payVodafoneOn').checked, title: 'فودافون كاش', number: document.getElementById('payVodafoneNumber').value.trim(), instructions: document.getElementById('payVodafoneInst').value.trim() },
+        usdt: { enabled: document.getElementById('payUsdtOn').checked, title: 'USDT TRC20', number: document.getElementById('payUsdtAddr').value.trim(), instructions: document.getElementById('payUsdtInst').value.trim() },
+        ton: { enabled: document.getElementById('payTonOn').checked, title: 'TON', number: document.getElementById('payTonAddr').value.trim(), instructions: document.getElementById('payTonInst').value.trim() }
       };
       settings.shipping = { enabled: document.getElementById('shipEnabled').checked, flat: parseInt(document.getElementById('shipFlat').value) || 0 };
       settings.whatsapp = document.getElementById('settingWhatsapp').value.trim();

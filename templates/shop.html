@@ -470,9 +470,9 @@ function applySettings(){
   if (S.contact&&S.contact.facebook) soc.push('<a href="'+esc(S.contact.facebook)+'" target="_blank" rel="noopener" title="فيسبوك">'+ico('user')+'</a>');
   if (S.contact&&S.contact.tiktok) soc.push('<a href="'+esc(S.contact.tiktok)+'" target="_blank" rel="noopener" title="تيك توك">'+ico('play')+'</a>');
   $('footSocial').innerHTML = soc.join('');
-  const payNames = {vodafone:'فودافون كاش', instapay:'انستاباي', crypto:'كريبتو'};
+  const payNames = {};
   const on = Object.keys(S.payments||{}).filter(k=>(S.payments[k]||{}).enabled);
-  $('heroPayText').textContent = on.length ? on.map(k=>payNames[k]||k).join(' • ') : 'طرق دفع متعددة';
+  $('heroPayText').textContent = on.length ? on.map(k=>(S.payments[k]||{}).title||payNames[k]||k).join(' • ') : 'طرق دفع متعددة';
   $('year').textContent = new Date().getFullYear();
   if (USER) { $('navMy').style.display=''; }
   $('navAccount').href = USER ? '/my' : '/login?next=/';
@@ -682,7 +682,7 @@ function toggleAddress(){
   if ($('custAddress') && USER && !$('custAddress').value) $('custAddress').value = USER.address||'';
 }
 function renderPayments(){
-  const names = {vodafone:['فودافون كاش','تحويل على رقم المحفظة'], instapay:['انستاباي','تحويل على حساب انستاباي'], crypto:['كريبتو USDT','تحويل على محفظة USDT']};
+  const names = {};
   const on = Object.keys(S.payments||{}).filter(k=>(S.payments[k]||{}).enabled);
   if (!on.length){
     $('payList').innerHTML = '<div style="font-size:12px;color:var(--bad);font-weight:800;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);padding:11px;border-radius:12px">الدفع مش متاح حالياً، كلمنا على واتساب ونرتب معاك.</div>';
@@ -692,7 +692,8 @@ function renderPayments(){
   }
   $('submitBtn').disabled = false; $('submitBtn').style.opacity = 1;
   $('payList').innerHTML = on.map((k,i)=>{
-    const nm = names[k] || [S.payments[k].title||k,''];
+    const pp = S.payments[k] || {};
+    const nm = [pp.title || k, (k==='vodafone' ? 'تحويل على رقم المحفظة' : 'تحويل على محفظة رقمية')];
     return '<label class="pay-opt'+(i===0?' on':'')+'" onclick="pickPay(this)"><input type="radio" name="pay" value="'+k+'" '+(i===0?'checked':'')+'><span><b>'+esc(nm[0])+'</b><small>'+esc(nm[1])+'</small></span></label>';
   }).join('');
   renderPayInfo(on[0]);
@@ -700,10 +701,10 @@ function renderPayments(){
 function payInfoHtml(k){
   const p = (S.payments||{})[k]||{};
   if (!p.number) return '';
-  const label = k==='instapay' ? 'حوّل على رقم انستاباي' : (k==='crypto' ? 'حوّل على محفظة USDT' : 'حوّل على رقم المحفظة');
+  const label = k==='vodafone' ? 'حوّل على رقم المحفظة' : ('حوّل على محفظة ' + (p.title || k));
   return '<div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);border-radius:12px;padding:11px">'
    + '<div style="font-size:11px;font-weight:800;color:var(--ink-3);margin-bottom:5px">'+label+'</div>'
-   + '<div dir="ltr" style="font-size:16px;font-weight:900;letter-spacing:.4px;color:var(--ink);text-align:right;user-select:all">'+esc(p.number)+'</div>'
+   + '<div dir="ltr" style="font-size:'+(k==='vodafone'?'16':'12.5')+'px;font-weight:900;letter-spacing:.2px;color:var(--ink);text-align:right;word-break:break-all;line-height:1.6;user-select:all">'+esc(p.number)+'</div>'
    + (p.instructions ? '<div style="font-size:11px;color:var(--ink-3);margin-top:6px;line-height:1.7">'+esc(p.instructions)+'</div>' : '')
    + '</div>';
 }

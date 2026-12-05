@@ -74,7 +74,7 @@
       clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 2600);
     }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-    const METHOD_NAMES = { vodafone: 'فودافون كاش', instapay: 'انستاباي', crypto: 'كريبتو' };
+    const METHOD_NAMES = { vodafone: 'فودافون كاش', usdt: 'USDT TRC20', ton: 'TON' };
 
     let METHODS = {};
     let ORDERS = [];
@@ -149,9 +149,7 @@
           ${canPay && m ? `
           <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-sm">
             <p class="font-black text-amber-900 flex items-center gap-1.5"><i class="fa-solid fa-money-bill-wave"></i> خطوات الدفع:</p>
-            ${o.paymentMethod === 'vodafone' && m.number ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على رقم فودافون كاش: <span class="font-black tracking-wider select-all" dir="ltr">${esc(m.number)}</span></p>` : ''}
-            ${o.paymentMethod === 'instapay' && m.number ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على حساب انستاباي: <span class="font-black select-all" dir="ltr">${esc(m.number)}</span></p>` : ''}
-            ${o.paymentMethod === 'crypto' && m.number ? `<p class="font-bold text-zinc-800">حوّل ما يعادل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على المحفظة:</p><pre class="text-xs bg-white rounded-xl p-3 whitespace-pre-wrap font-bold select-all" dir="ltr">${esc(m.number)}</pre>` : ''}
+            ${m.number ? `<p class="font-bold text-zinc-800">حوّل <span class="text-rose-600 font-black">${o.total.toLocaleString()} ج.م</span> على ${esc(METHOD_NAMES[o.paymentMethod] || m.title || '')}: <span class="font-black select-all break-all" dir="ltr">${esc(m.number)}</span></p>` : ''}
             ${m.instructions ? `<p class="text-xs text-zinc-600 leading-relaxed whitespace-pre-line">${esc(m.instructions)}</p>` : ''}
           </div>` : ''}
 
