@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css?v=8">
+<link rel="stylesheet" href="/static/app.css?v=9">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Store","name":{{ settings.storeName|tojson }},"url":"{{ base }}/","description":{{ settings.seo.description|tojson }},"currenciesAccepted":"EGP","paymentAccepted":"Vodafone Cash, InstaPay, Crypto","areaServed":"EG"}
 </script>
@@ -230,7 +230,7 @@
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-bolt"/></svg></span><b>تسليم رقمي فوري</b><p>روابط تحميل خاصة وصالحة، بتظهر لحظة تأكيد الدفع.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-headset"/></svg></span><b>دعم على واتساب</b><p>بتكلم شخص حقيقي وبيتابع طلبك لحد ما تستلم.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-refresh"/></svg></span><b>استبدال للملفات التالفة</b><p>لو الملف فيه مشكلة، بنستبدله أو نرجّع فلوسك.</p></div>
-      <div class="feat"><span class="ic"><svg class="ico"><use href="#i-truck"/></svg></span><b>شحن لكل المحافظات</b><p>للمنتجات المادية، توصيل من 2 لـ 5 أيام عمل.</p></div>
+      <div class="feat"><span class="ic"><svg class="ico"><use href="#i-dl"/></svg></span><b>ملفات وسكريبتات جاهزة</b><p>بتتحمل من حسابك فور تأكيد الدفع، من غير شحن ولا انتظار.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-spark"/></svg></span><b>مساعد ذكي لكل منتج</b><p>بيشرحلك المنتج ويجاوب أسئلتك بالمصري قبل ما تشتري.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-headset"/></svg></span><b>دعم مباشر على الموقع</b><p>ابعت رسالتك وهييجيلك الرد هنا في ثواني من غير ما تسيب الصفحة.</p></div>
       <div class="feat"><span class="ic"><svg class="ico"><use href="#i-card"/></svg></span><b>طرق دفع متعددة</b><p>فودافون كاش، انستاباي، وكريبتو USDT.</p></div>
@@ -276,7 +276,7 @@
       <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">أقدر أرجّع المنتج؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>المنتجات الرقمية مش بترجع بعد التسليم إلا لو الملف تالف أو مش مطابق للوصف، وساعتها بنستبدله أو نرجّع المبلغ. الخدمات ممكن تلغيها قبل بدء التنفيذ. التفاصيل كاملة في <a href="/refund" style="color:var(--primary);font-weight:800">سياسة الاسترجاع</a>.</p></div></div>
       <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">إثبات الدفع بيبقى صورة ولا نص؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>الاتنين مقبولين: تقدر تكتب رقم العملية أو اسم المرسل، أو ترفع صورة التحويل، أو تعمل الاثنين مع بعض عشان المراجعة تكون أسرع.</p></div></div>
       <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">محتاج حساب عشان أشتري؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>أيوه، الحساب بيخليك تتابع طلباتك وتستلم روابط التحميل في أي وقت. التسجيل بياخد 30 ثانية وبإيميلك ورقم موبايلك.</p></div></div>
-      <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">المنتجات المادية بتوصل إمتى؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>الشحن لكل المحافظات، ومدة التوصيل من 2 لـ 5 أيام عمل حسب المحافظة. هتتابع حالة الطلب من صفحة مشترياتي.</p></div></div>
+      <div class="faq-item"><button class="faq-q" onclick="toggleFaq(this)">الملفات والأكواد بتوصلني إزاي؟<svg class="ico"><use href="#i-plus"/></svg></button><div class="faq-a"><p>بعد تأكيد الدفع بيتفتح لك رابط تحميل خاص بيك (أو بيتبعت الكارت/الشحن على حسابك)، وبتلاقي كل حاجة في صفحة مشترياتي مع حالة الطلب.</p></div></div>
     </div>
   </div>
 </section>
@@ -480,7 +480,7 @@ function applySettings(){
 
 const MQ = [
   ['bolt','تسليم فوري للمنتجات الرقمية'], ['shield','دفع آمن ومراجعة يدوية'], ['wallet','فودافون كاش • انستاباي • كريبتو'],
-  ['headset','دعم مباشر على واتساب'], ['refresh','استبدال للملفات التالفة'], ['truck','شحن لكل المحافظات'],
+  ['headset','دعم مباشر على واتساب'], ['refresh','استبدال للملفات التالفة'], ['dl','ملفات وسكريبتات جاهزة'],
   ['gift','عروض وخصومات مستمرة'], ['check','تقييمات حقيقية من العملاء']
 ];
 function buildMarquee(){
@@ -491,6 +491,9 @@ function buildMarquee(){
 function categories(){ return [...new Set(products.map(p=>p.category).filter(Boolean))]; }
 function catIcon(c){
   c = c||'';
+  if(/سكريبت|ملف|script/.test(c)) return 'code';
+  if(/شحن|ألعاب|العاب|لعبة|game/.test(c)) return 'bolt';
+  if(/كارت|كروت|بطاق|card/.test(c)) return 'card';
   if(/الكترون|إلكترون|electron|تقني/.test(c)) return 'bolt';
   if(/ساع|watch/.test(c)) return 'clock';
   if(/أزياء|ازياء|ملابس|حذاء|fashion/.test(c)) return 'tag';
@@ -525,7 +528,7 @@ function cardHtml(p, i){
   const r = ratingOf(p);
   const off = p.oldPrice && p.oldPrice>p.price ? Math.round((1-p.price/p.oldPrice)*100) : 0;
   const img = imgOf(p);
-  const badge = p.type==='digital' ? '<span class="p-badge digital">'+ico('bolt')+' تسليم فوري</span>' : (p.type==='service'?'<span class="p-badge service">'+ico('spark')+' خدمة</span>':'');
+  const badge = (p.sample?'<span class="p-badge sample">'+ico('info')+' عينة</span>':'') + (p.type==='digital' ? '<span class="p-badge digital">'+ico('bolt')+' تسليم فوري</span>' : (p.type==='service'?'<span class="p-badge service">'+ico('spark')+' خدمة</span>':''));
   const isFav = wish.indexOf(p.id)>-1;
   return '<article class="p-card reveal" data-id="'+esc(p.id)+'" style="transition-delay:'+Math.min(i*45,300)+'ms">'
     +'<a href="/p/'+encodeURIComponent(p.id)+'" onclick="return cardClick(event,\''+esc(p.id)+'\')" class="p-media" aria-label="'+esc(p.name)+'">'

@@ -15,7 +15,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2309090b'/><path d='M56 18 34 56h16l-6 26 24-40H52z' fill='%23e11d48'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css?v=8">
+<link rel="stylesheet" href="/static/app.css?v=9">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Product","name":{{ p.name|tojson }},"description":{{ (p.description or p.name)|tojson }},
 {% if p.mainImage %}"image":[{{ p.mainImage|tojson }}],{% endif %}
@@ -69,6 +69,7 @@
         <span>•</span><span>{{ 'تسليم رقمي فوري' if p.type=='digital' else 'تنفيذ حسب الطلب' if p.type=='service' else 'شحن لكل المحافظات' }}</span>
       </div>
       <div class="pp-price"><b>{{ '{:,.0f}'.format(p.price|float) }} ج.م</b>{% if p.oldPrice and p.oldPrice > p.price %}<s>{{ '{:,.0f}'.format(p.oldPrice|float) }} ج.م</s>{% endif %}</div>
+      {% if p.sample %}<div class="pp-sample"><b>منتج تجريبي (عينة)</b> — السعر تقديري للعرض بس، ولسه مفيش مورّد أو تسعير نهائي.</div>{% endif %}
       <p class="pp-desc">{{ p.description or 'منتج مختار بعناية من متجرنا.' }}</p>
       <div class="pp-box">
         <h4>ليه تشتري من هنا</h4>
@@ -98,7 +99,7 @@
       <div class="trust-row">
         <div><svg class="ico"><use href="#i-shield"/></svg> دفع مؤمّن</div>
         <div><svg class="ico"><use href="#i-dl"/></svg> تسليم فوري</div>
-        <div><svg class="ico"><use href="#i-truck"/></svg> شحن سريع</div>
+        <div><svg class="ico"><use href="#i-check"/></svg> استبدال مضمون</div>
       </div>
     </div>
   </div>
