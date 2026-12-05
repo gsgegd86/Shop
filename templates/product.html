@@ -70,6 +70,9 @@
       </div>
       <div class="pp-price"><b>{{ '{:,.0f}'.format(p.price|float) }} ج.م</b>{% if p.oldPrice and p.oldPrice > p.price %}<s>{{ '{:,.0f}'.format(p.oldPrice|float) }} ج.م</s>{% endif %}</div>
       {% if p.sample %}<div class="pp-sample"><b>منتج تجريبي (عينة)</b> — السعر تقديري للعرض بس، ولسه مفيش مورّد أو تسعير نهائي.</div>{% endif %}
+      {% if p.stock is defined and p.stock is not none and p.stock != '' %}
+      <div class="pp-stock{% if (p.stock|int) <= 0 %} out{% endif %}">{% if (p.stock|int) <= 0 %}خلص من المخزون{% else %}متوفر: {{ p.stock|int }} قطعة{% endif %}</div>
+      {% endif %}
       <p class="pp-desc">{{ p.description or 'منتج مختار بعناية من متجرنا.' }}</p>
       <div class="pp-box">
         <h4>ليه تشتري من هنا</h4>
@@ -81,7 +84,11 @@
         </ul>
       </div>
       <div class="pp-actions" id="buyActions">
+        {% if p.stock is defined and p.stock is not none and p.stock != '' and (p.stock|int) <= 0 %}
+        <span class="btn btn-dark" style="opacity:.55;cursor:not-allowed"><svg class="ico"><use href="#i-x"/></svg> خلص من المخزون</span>
+        {% else %}
         <a href="/?add={{ p.id }}" class="btn btn-primary"><svg class="ico"><use href="#i-bag"/></svg> أضف للسلة واشتري</a>
+        {% endif %}
         <button type="button" class="btn btn-dark" onclick="openSupport()"><svg class="ico"><use href="#i-wa"/></svg> دعم مباشر</button>
       </div>
       <div class="ai-box" id="aiBox">

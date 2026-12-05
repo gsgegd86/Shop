@@ -73,6 +73,51 @@ def kv_get(k):
 def kv_set(k, v):
     run('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v=excluded.v', (k, json.dumps(v, ensure_ascii=False)))
 
+def admin_auth_row():
+    try:
+        a = kv_get('admin_auth') or {}
+    except Exception:
+        a = {}
+    return a if isinstance(a, dict) else {}
+
+def admin_pw_ok(pw):
+    """Admin password check: stored hash first, ADMIN_PASSWORD env as recovery."""
+    pw = pw or ''
+    h = admin_auth_row().get('hash')
+    if h:
+        try:
+            if check_password_hash(h, pw):
+                return True
+        except Exception:
+            pass
+    return bool(ADMIN_PASSWORD) and hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode())
+
+def set_admin_pw(pw):
+    kv_set('admin_auth', {'hash': generate_password_hash(pw), 'updated': time.time()})
+
+def restore_stock(o):
+    """Give back reserved stock when an order is cancelled or rejected."""
+    if o.get('stockRestored'):
+        return
+    try:
+        prods = kv_get('products') or []
+        by = {p.get('id'): p for p in prods if isinstance(p, dict)}
+        touched = False
+        for it in o.get('items', []):
+            pr = by.get(it.get('productId'))
+            if not pr or pr.get('stock') in (None, ''):
+                continue
+            try:
+                pr['stock'] = int(pr['stock']) + int(it.get('qty') or 0)
+                touched = True
+            except Exception:
+                pass
+        if touched:
+            kv_set('products', prods)
+    except Exception:
+        pass
+    o['stockRestored'] = True
+
 def all_orders():
     rows = run('SELECT data FROM orders ORDER BY created DESC', (), 'all')
     return [json.loads(r[0]) for r in rows]
@@ -306,7 +351,7 @@ def admin_entry():
     if limited('login:' + ip(), 8, 900):
         return jsonify(error='محاولات كثيرة، انتظر 15 دقيقة'), 429
     pw = str((request.get_json(silent=True) or {}).get('password') or '')
-    if hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode()):
+    if admin_pw_ok(pw):
         session['admin'] = True; session.permanent = True
         return jsonify(url='/' + ADMIN_PATH + '/')
     time.sleep(1)
@@ -355,8 +400,6 @@ def health():
 @app.get('/robots.txt')
 def robots():
     txt = 'User-agent: *\nAllow: /\nDisallow: /my\nDisallow: /api/\nDisallow: /dl/\n'
-    if ADMIN_PATH:
-        txt += 'Disallow: /%s\n' % ADMIN_PATH
     txt += '\nSitemap: %s/sitemap.xml\n' % PUBLIC_BASE()
     return txt, 200, {'Content-Type': 'text/plain'}
 
@@ -403,6 +446,17 @@ def create_order():
         items.append({'productId': p['id'], 'name': p['name'], 'price': p['price'], 'qty': qty, 'type': ptype})
         total += p['price'] * qty
         kinds.add(ptype)
+    for it in items:
+        pr = catalog.get(it['productId']) or {}
+        st = pr.get('stock')
+        if st in (None, ''):
+            continue
+        try:
+            st = int(st)
+        except Exception:
+            continue
+        if st < it['qty']:
+            return jsonify(error='الكمية المطلوبة من "%s" مش متاحة حالياً' % pr.get('name', '')), 400
     if not items:
         return jsonify(error='السلة فارغة أو المنتجات غير متاحة'), 400
     has_physical = 'physical' in kinds
@@ -436,6 +490,24 @@ def create_order():
         'createdAt': stamp, 'userId': user['id'], 'email': user['email'],
     }
     run('INSERT INTO orders (id, data, created) VALUES (?, ?, ?)', (oid, json.dumps(order, ensure_ascii=False), now))
+    try:
+        prods = kv_get('products') or []
+        touched = False
+        for pr in prods:
+            if not isinstance(pr, dict):
+                continue
+            it = next((x for x in items if x['productId'] == pr.get('id')), None)
+            if not it or pr.get('stock') in (None, ''):
+                continue
+            try:
+                pr['stock'] = max(0, int(pr['stock']) - it['qty'])
+                touched = True
+            except Exception:
+                pass
+        if touched:
+            kv_set('products', prods)
+    except Exception:
+        pass
     try:
         run('DELETE FROM carts WHERE uid=?', (user['id'],))
     except Exception:
@@ -557,6 +629,7 @@ def cancel_order(oid):
         return jsonify(error='لا يمكن إلغاء الطلب بعد بدء المراجعة'), 400
     o['status'] = 'cancelled'
     o.setdefault('history', []).append({'status': 'cancelled', 'ts': time.time(), 'note': 'ألغاه العميل'})
+    restore_stock(o)
     save_order(o)
     return jsonify(ok=True)
 
@@ -658,7 +731,7 @@ if ADMIN_ENABLED:
         if limited(k, 8, 900):
             return 'محاولات كثيرة، انتظر 15 دقيقة', 429
         pw = request.form.get('password', '')
-        if hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode()):
+        if admin_pw_ok(pw):
             session.clear(); session.permanent = True; session['admin'] = True
             hits.pop(k, None)
             r = make_response('', 303); r.headers['Location'] = base + '/'; return r
@@ -693,6 +766,20 @@ if ADMIN_ENABLED:
         kv_set('settings', d['settings']); kv_set('products', d['products'])
         return jsonify(ok=True)
 
+    @app.post(base + '/api/password')
+    def a_password():
+        e = need_admin()
+        if e: return e
+        d = request.get_json(silent=True) or {}
+        old, new = d.get('old') or '', d.get('new') or ''
+        if not admin_pw_ok(old):
+            time.sleep(1)
+            return jsonify(error='كلمة المرور الحالية غلط'), 400
+        if len(new) < 8:
+            return jsonify(error='كلمة المرور الجديدة لازم 8 حروف على الأقل'), 400
+        set_admin_pw(new)
+        return jsonify(ok=True)
+
     @app.put(base + '/api/orders/<oid>')
     def a_order_put(oid):
         e = need_admin()
@@ -706,6 +793,8 @@ if ADMIN_ENABLED:
         if st in STATUS_LABELS and st != o.get('status'):
             o['status'] = st
             o.setdefault('history', []).append({'status': st, 'ts': time.time(), 'note': note})
+            if st in ('cancelled', 'rejected'):
+                restore_stock(o)
             changed = True
         for k, n in (('customerName', 120), ('phone', 30), ('address', 400)):
             if k in d: o[k] = clean(d[k], n)

@@ -114,7 +114,7 @@
   </div>
 </header>
 
-<section class="hero">
+<section class="hero" id="hero">
   <div class="hero-grid-lines"></div>
   <div class="wrap hero-in">
     <div>
@@ -238,12 +238,12 @@
   </div>
 </section>
 
-<section class="section tight soft">
+<section class="section tight soft" id="stats">
   <div class="wrap">
     <div class="stats reveal">
       <div class="stat"><b data-count="0" id="statProducts">0</b><span>منتج وخدمة</span></div>
       <div class="stat"><b data-count="0" id="statReviews">0</b><span>تقييم من عملاء</span></div>
-      <div class="stat"><b>4.9</b><span>متوسط رضا العملاء</span></div>
+      <div class="stat" id="statAvgTile" style="display:none"><b id="statAvg">0</b><span>متوسط تقييم العملاء</span></div>
       <div class="stat"><b>24/7</b><span>دعم ومتابعة</span></div>
     </div>
   </div>
@@ -281,7 +281,7 @@
   </div>
 </section>
 
-<section class="section tight">
+<section class="section tight" id="support">
   <div class="wrap">
     <div class="stats-strip reveal">
       <div><b id="stProducts">0</b><span>منتج متاح</span></div>
@@ -296,7 +296,7 @@
   </div>
 </section>
 
-<section class="section tight">
+<section class="section tight" id="cta">
   <div class="wrap">
     <div class="cta reveal">
       <h2>جاهز تبدأ؟</h2>
@@ -529,12 +529,14 @@ function cardHtml(p, i){
   const off = p.oldPrice && p.oldPrice>p.price ? Math.round((1-p.price/p.oldPrice)*100) : 0;
   const img = imgOf(p);
   const badge = (p.sample?'<span class="p-badge sample">'+ico('info')+' عينة</span>':'') + (p.type==='digital' ? '<span class="p-badge digital">'+ico('bolt')+' تسليم فوري</span>' : (p.type==='service'?'<span class="p-badge service">'+ico('spark')+' خدمة</span>':''));
+  const stockN = (p.stock==null || p.stock==='') ? null : Number(p.stock);
+  const stockBadge = stockN===null ? '' : (stockN>0 ? '<span class="p-badge stock">متوفر '+stockN+'</span>' : '<span class="p-badge out">خلص</span>');
   const isFav = wish.indexOf(p.id)>-1;
   return '<article class="p-card reveal" data-id="'+esc(p.id)+'" style="transition-delay:'+Math.min(i*45,300)+'ms">'
     +'<a href="/p/'+encodeURIComponent(p.id)+'" onclick="return cardClick(event,\''+esc(p.id)+'\')" class="p-media" aria-label="'+esc(p.name)+'">'
     + (img? '<img src="'+esc(img)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async" width="400" height="300">' : '<div class="skel" style="width:100%;height:100%"></div>')
     + '<span class="shine"></span>'
-    + '<span class="p-badges">'+(off?'<span class="p-badge off">خصم '+off+'%</span>':'')+badge+'</span>'
+    + '<span class="p-badges">'+(off?'<span class="p-badge off">خصم '+off+'%</span>':'')+badge+stockBadge+'</span>'
     + '</a>'
     + '<button class="p-fav'+(isFav?' on':'')+'" onclick="toggleWish(\''+esc(p.id)+'\',this)" aria-label="المفضلة">'+ico('heart')+'</button>'
     + '<div class="p-quick"><button onclick="quickAdd(\''+esc(p.id)+'\')">'+ico('plus')+' أضف للسلة</button></div>'
@@ -625,6 +627,7 @@ function updateBadges(){
 }
 function addToCart(id, qty, srcImg){
   const p = byId(id); if(!p) return;
+  if (p.stock!=null && p.stock!=='' && Number(p.stock) <= 0){ toast('المنتج ده خلص من المخزون حالياً', 'err'); return; }
   const found = cart.find(it=>it.productId===id);
   if (found) found.qty = Math.min(99, found.qty + (qty||1)); else cart.push({productId:id, qty:qty||1});
   saveCart();
@@ -843,10 +846,30 @@ function toast(msg, type){
 }
 window.toggleFaq = toggleFaq;
 
+/* ---------- sections + hidden categories (admin controlled) ---------- */
+function applySections(){
+  const st = BOOT.settings || {};
+  const S = st.sections || {};
+  ['hero','categories','products','how','features','stats','faq','cta','support'].forEach(k=>{
+    if (S[k] === false){ const el = $(k); if (el) el.style.display = 'none'; }
+  });
+  const hidden = Array.isArray(st.hiddenCategories) ? st.hiddenCategories : [];
+  if (hidden.length) products = products.filter(p=>hidden.indexOf(p.category) === -1);
+}
+function renderAvgStat(){
+  const rated = products.filter(p=>(p.ratings||[]).length);
+  const cnt = rated.reduce((n,p)=>n+p.ratings.length, 0);
+  if (!cnt) return;
+  const avg = rated.reduce((sum,p)=>sum + ratingOf(p).avg * p.ratings.length, 0) / cnt;
+  $('statAvg').textContent = avg.toFixed(1);
+  $('statAvgTile').style.display = '';
+}
+
 /* ---------- init ---------- */
 function init(){
-  applySettings(); buildMarquee(); renderCats(); renderProducts(); renderCart(); renderHero(); restartHero(); updateBadges(); observeReveals();
+  applySections(); applySettings(); buildMarquee(); renderCats(); renderProducts(); renderCart(); renderHero(); restartHero(); updateBadges(); observeReveals();
   $('statReviews').dataset.count = (BOOT.testimonials||[]).length || Object.keys(RSUM).length;
+  renderAvgStat();
   setTimeout(runCounters, 900);
   // search
   const onSearch = (v)=>{ q = v; renderProducts(); };

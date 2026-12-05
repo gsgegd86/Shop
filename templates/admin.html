@@ -634,7 +634,7 @@
 
               <div>
                 <label class="block text-xs font-bold text-zinc-400 mb-1">اسم المنتج *</label>
-                <input type="text" id="prodName" required placeholder="مثال: ساعة ذكية Ultra Black" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+                <input type="text" id="prodName" required placeholder="مثال: سكريبت لوحة تحكم جاهز" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
               </div>
 
               <div class="grid grid-cols-2 gap-3">
@@ -648,9 +648,20 @@
                 </div>
               </div>
 
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-zinc-400 mb-1">المخزون (اختياري)</label>
+                  <input type="number" id="prodStock" min="0" step="1" placeholder="فاضي = غير محدود" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+                </div>
+                <label class="flex items-center gap-2 bg-zinc-950 p-3 rounded-2xl border border-zinc-800 cursor-pointer">
+                  <input type="checkbox" id="prodSample" class="w-4 h-4 accent-amber-500" />
+                  <span class="text-xs font-bold text-zinc-300">منتج عينة: تظهر عليه شارة (عينة)</span>
+                </label>
+              </div>
+
               <div>
                 <label class="block text-xs font-bold text-zinc-400 mb-1">القسم / التصنيف *</label>
-                <input type="text" id="prodCategory" required placeholder="إلكترونيات، أزياء، ساعات، إكسسوارات..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+                <input type="text" id="prodCategory" required placeholder="سكريبتات وملفات، شحن ألعاب، كروت رقمية..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
               </div>
 
               <label class="flex items-center gap-2.5 bg-zinc-950 p-3 rounded-2xl border border-zinc-800 cursor-pointer">
@@ -921,6 +932,29 @@
             </div>
           </div>
 
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white">
+            <h3 class="text-lg font-black flex items-center gap-2 mb-1"><i class="fa-solid fa-eye-slash text-theme-primary"></i><span>إظهار وإخفاء أقسام الصفحة</span></h3>
+            <p class="text-xs text-zinc-400 mb-4">اقفل أي قسم عشان يختفي من الواجهة فوراً من غير ما تحذف بياناته.</p>
+            <div id="sectionsToggles" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+            <h3 class="text-lg font-black flex items-center gap-2 mt-6 mb-1"><i class="fa-solid fa-layer-group text-theme-primary"></i><span>أقسام المنتجات الظاهرة</span></h3>
+            <p class="text-xs text-zinc-400 mb-4">اقفل قسم عشان كل منتجاته تختفي من المتجر مؤقتاً.</p>
+            <div id="catToggles" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            <button type="button" onclick="saveVisibility()" class="mt-5 w-full px-4 py-3 rounded-2xl bg-theme-primary text-white font-black text-sm shadow-theme">حفظ الإظهار والإخفاء</button>
+          </div>
+
+          <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white h-fit">
+            <h3 class="text-lg font-black flex items-center gap-2 mb-1"><i class="fa-solid fa-key text-theme-primary"></i><span>كلمة مرور لوحة التحكم</span></h3>
+            <p class="text-xs text-zinc-400 mb-4">غيّر كلمة المرور بتاعتك، 8 حروف على الأقل.</p>
+            <form onsubmit="changeAdminPassword(event)" class="space-y-3">
+              <input type="password" id="pwOld" autocomplete="current-password" placeholder="كلمة المرور الحالية" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+              <input type="password" id="pwNew" autocomplete="new-password" placeholder="كلمة المرور الجديدة" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+              <input type="password" id="pwNew2" autocomplete="new-password" placeholder="تأكيد كلمة المرور الجديدة" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
+              <button type="submit" class="w-full px-4 py-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 font-black text-sm">تغيير كلمة المرور</button>
+            </form>
+          </div>
         </div>
       </div>
 
@@ -1423,6 +1457,56 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       persistAll();
       applyStoreSettings();
       showToast('تم حفظ وتطبيق إعدادات المتجر بنجاح');
+    }
+
+    // ==================== SECTIONS VISIBILITY + ADMIN PASSWORD ====================
+    const SECTION_KEYS = [['hero', 'الواجهة الرئيسية'], ['categories', 'الأقسام'], ['products', 'المنتجات'], ['how', 'خطوات الشراء'], ['features', 'المميزات'], ['stats', 'الأرقام'], ['faq', 'الأسئلة الشائعة'], ['cta', 'دعوة الشراء'], ['support', 'شريط الدعم']];
+    function renderVisibility() {
+      const S = settings.sections || {};
+      const hidden = Array.isArray(settings.hiddenCategories) ? settings.hiddenCategories : [];
+      const st = document.getElementById('sectionsToggles');
+      const ct = document.getElementById('catToggles');
+      if (st) st.innerHTML = SECTION_KEYS.map(([k, label]) => `
+        <label class="flex items-center gap-2 bg-zinc-950 p-3 rounded-2xl border border-zinc-800 cursor-pointer">
+          <input type="checkbox" data-sec="${k}" ${S[k] === false ? '' : 'checked'} class="w-4 h-4 accent-emerald-500" />
+          <span class="text-xs font-bold text-zinc-300">${esc(label)}</span>
+        </label>`).join('');
+      if (ct) {
+        const cats = [...new Set(products.map(p => p.category).filter(Boolean))];
+        ct.innerHTML = cats.length ? cats.map(c => `
+          <label class="flex items-center gap-2 bg-zinc-950 p-3 rounded-2xl border border-zinc-800 cursor-pointer">
+            <input type="checkbox" data-cat="${esc(c)}" ${hidden.indexOf(c) === -1 ? 'checked' : ''} class="w-4 h-4 accent-emerald-500" />
+            <span class="text-xs font-bold text-zinc-300">${esc(c)}</span>
+            <span class="text-[11px] text-zinc-500">(${products.filter(p => p.category === c).length})</span>
+          </label>`).join('') : '<p class="text-xs text-zinc-500">مفيش أقسام بعد.</p>';
+      }
+    }
+    async function saveVisibility() {
+      const S = {};
+      document.querySelectorAll('[data-sec]').forEach(cb => { S[cb.dataset.sec] = cb.checked; });
+      const hidden = [];
+      document.querySelectorAll('[data-cat]').forEach(cb => { if (!cb.checked) hidden.push(cb.dataset.cat); });
+      settings.sections = S;
+      settings.hiddenCategories = hidden;
+      try {
+        await adminFetch('/api/catalog', { method: 'PUT', body: { settings, products } });
+        showToast('تم حفظ الإظهار والإخفاء');
+      } catch (e) { showToast('تعذر الحفظ، جرب تاني', 'error'); }
+    }
+    async function changeAdminPassword(e) {
+      e.preventDefault();
+      const old = document.getElementById('pwOld').value;
+      const n1 = document.getElementById('pwNew').value;
+      const n2 = document.getElementById('pwNew2').value;
+      if (n1.length < 8) { showToast('كلمة المرور الجديدة لازم 8 حروف على الأقل', 'error'); return; }
+      if (n1 !== n2) { showToast('التأكيد مش مطابق', 'error'); return; }
+      try {
+        await adminFetch('/api/password', { method: 'POST', body: { old: old, new: n1 } });
+        document.getElementById('pwOld').value = '';
+        document.getElementById('pwNew').value = '';
+        document.getElementById('pwNew2').value = '';
+        showToast('تم تغيير كلمة المرور');
+      } catch (err) { showToast('كلمة المرور الحالية غلط أو حصلت مشكلة', 'error'); }
     }
 
     // ==================== STOREFRONT FILTERING & RENDERING ====================
@@ -2088,6 +2172,9 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       renderAdminProducts();
       renderAdminOrders();
       applyStoreSettings();
+      renderVisibility();
+      const wantTab = (location.hash || '').replace('#', '');
+      if (wantTab && document.getElementById('adminTab-' + wantTab)) switchAdminTab(wantTab);
     }
 
     function closeAdminDashboard() {
@@ -2162,6 +2249,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
 
       if (tabName === 'orders') { renderAdminOrders(); loadDeliveryMode(); }
       if (tabName === 'products') renderAdminProducts();
+      if (tabName === 'appearance') renderVisibility();
       if (tabName === 'payments') loadPaymentsForm();
       if (tabName === 'files') loadAdminFiles();
       if (tabName === 'reviews') loadReviewsTab();
@@ -2260,6 +2348,9 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       const description = document.getElementById('prodDescription').value.trim();
       const type = document.getElementById('prodType').value || 'physical';
       const secretLink = document.getElementById('prodSecretLink').value.trim();
+      const stockRaw = (document.getElementById('prodStock').value || '').trim();
+      const stock = stockRaw === '' ? null : Math.max(0, parseInt(stockRaw, 10) || 0);
+      const sample = document.getElementById('prodSample').checked;
 
       if (!mainImage) {
         showToast('ارفع صورة المنتج من جهازك أو ضع رابطها في الخانة', 'error');
@@ -2290,7 +2381,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
         if (idx !== -1) {
           products[idx] = {
             ...products[idx],
-            name, price, oldPrice, category, mainImage,
+            name, price, oldPrice, category, mainImage, stock, sample,
             extraImages: [...tempExtraImages],
             description, featured, ...extra
           };
@@ -2299,7 +2390,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       } else {
         products.unshift({
           id: 'prod-' + Date.now(),
-          name, price, oldPrice, category, mainImage,
+          name, price, oldPrice, category, mainImage, stock, sample,
           extraImages: [...tempExtraImages],
           description, featured, ...extra
         });
@@ -2326,6 +2417,8 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       document.getElementById('prodMainImage').value = p.mainImage;
       document.getElementById('prodDescription').value = p.description;
       document.getElementById('prodFeatured').checked = !!p.featured;
+      document.getElementById('prodStock').value = (p.stock == null || p.stock === '') ? '' : p.stock;
+      document.getElementById('prodSample').checked = !!p.sample;
       document.getElementById('prodType').value = p.type || 'physical';
       document.getElementById('prodSecretLink').value = p.secretLink || '';
       tempProductFiles = p.files ? [...p.files] : [];
@@ -2352,6 +2445,8 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       tempProductFiles = [];
       renderProdFilesList();
       document.getElementById('prodSecretLink').value = '';
+      document.getElementById('prodStock').value = '';
+      document.getElementById('prodSample').checked = false;
       toggleProductTypeFields();
 
       document.getElementById('productFormTitle').innerHTML = `<i class="fa-solid fa-plus-circle text-theme-primary"></i> <span>إضافة منتج جديد</span>`;
@@ -2399,6 +2494,8 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
                 <span class="text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-zinc-300 font-bold">${p.category}</span>
                 ${p.extraImages && p.extraImages.length ? `<span class="text-[11px] text-theme-primary font-bold">+${p.extraImages.length} صور تفاصيل</span>` : ''}
                 ${p.featured ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-black">مميز ★</span>` : ''}
+                ${p.sample ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-black">عينة</span>` : ''}
+                ${(p.stock == null || p.stock === '') ? '' : (Number(p.stock) > 0 ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-black">مخزون ${p.stock}</span>` : `<span class="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 font-black">خلص</span>`)}
                 <span class="text-[11px] px-2 py-0.5 rounded-md font-black ${p.type === 'digital' ? 'bg-violet-500/20 text-violet-400' : p.type === 'service' ? 'bg-sky-500/20 text-sky-400' : 'bg-zinc-500/20 text-zinc-400'}">${p.type === 'digital' ? 'رقمي' : p.type === 'service' ? 'خدمة' : 'مادي'}</span>
                 ${p.type === 'digital' ? `<span class="text-[11px] font-bold ${((p.files || []).length || p.secretLink) ? 'text-emerald-400' : 'text-rose-400'}">${(p.files || []).length} ملفات${p.secretLink ? ' + رابط' : ''}${((p.files || []).length || p.secretLink) ? '' : ' — بدون تسليم!'}</span>` : ''}
               </div>
