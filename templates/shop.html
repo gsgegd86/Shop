@@ -528,7 +528,7 @@ function cardHtml(p, i){
   const r = ratingOf(p);
   const off = p.oldPrice && p.oldPrice>p.price ? Math.round((1-p.price/p.oldPrice)*100) : 0;
   const img = imgOf(p);
-  const badge = (p.sample?'<span class="p-badge sample">'+ico('info')+' عينة</span>':'') + (p.type==='digital' ? '<span class="p-badge digital">'+ico('bolt')+' تسليم فوري</span>' : (p.type==='service'?'<span class="p-badge service">'+ico('spark')+' خدمة</span>':''));
+  const badge = (p.type==='digital' ? '<span class="p-badge digital">'+ico('bolt')+' تسليم فوري</span>' : (p.type==='service'?'<span class="p-badge service">'+ico('spark')+' خدمة</span>':''));
   const stockN = (p.stock==null || p.stock==='') ? null : Number(p.stock);
   const stockBadge = stockN===null ? '' : (stockN>0 ? '<span class="p-badge stock">متوفر '+stockN+'</span>' : '<span class="p-badge out">خلص</span>');
   const isFav = wish.indexOf(p.id)>-1;

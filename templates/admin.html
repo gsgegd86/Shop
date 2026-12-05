@@ -648,15 +648,9 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-bold text-zinc-400 mb-1">المخزون (اختياري)</label>
-                  <input type="number" id="prodStock" min="0" step="1" placeholder="فاضي = غير محدود" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
-                </div>
-                <label class="flex items-center gap-2 bg-zinc-950 p-3 rounded-2xl border border-zinc-800 cursor-pointer">
-                  <input type="checkbox" id="prodSample" class="w-4 h-4 accent-amber-500" />
-                  <span class="text-xs font-bold text-zinc-300">منتج عينة: تظهر عليه شارة (عينة)</span>
-                </label>
+              <div>
+                <label class="block text-xs font-bold text-zinc-400 mb-1">المخزون (اختياري — لو سايبه فاضي يبقى غير محدود)</label>
+                <input type="number" id="prodStock" min="0" step="1" placeholder="مثال: 20" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-white focus:outline-none focus:border-theme-primary" />
               </div>
 
               <div>
@@ -2350,7 +2344,6 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       const secretLink = document.getElementById('prodSecretLink').value.trim();
       const stockRaw = (document.getElementById('prodStock').value || '').trim();
       const stock = stockRaw === '' ? null : Math.max(0, parseInt(stockRaw, 10) || 0);
-      const sample = document.getElementById('prodSample').checked;
 
       if (!mainImage) {
         showToast('ارفع صورة المنتج من جهازك أو ضع رابطها في الخانة', 'error');
@@ -2381,7 +2374,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
         if (idx !== -1) {
           products[idx] = {
             ...products[idx],
-            name, price, oldPrice, category, mainImage, stock, sample,
+            name, price, oldPrice, category, mainImage, stock,
             extraImages: [...tempExtraImages],
             description, featured, ...extra
           };
@@ -2390,7 +2383,7 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       } else {
         products.unshift({
           id: 'prod-' + Date.now(),
-          name, price, oldPrice, category, mainImage, stock, sample,
+          name, price, oldPrice, category, mainImage, stock,
           extraImages: [...tempExtraImages],
           description, featured, ...extra
         });
@@ -2418,7 +2411,6 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       document.getElementById('prodDescription').value = p.description;
       document.getElementById('prodFeatured').checked = !!p.featured;
       document.getElementById('prodStock').value = (p.stock == null || p.stock === '') ? '' : p.stock;
-      document.getElementById('prodSample').checked = !!p.sample;
       document.getElementById('prodType').value = p.type || 'physical';
       document.getElementById('prodSecretLink').value = p.secretLink || '';
       tempProductFiles = p.files ? [...p.files] : [];
@@ -2446,7 +2438,6 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
       renderProdFilesList();
       document.getElementById('prodSecretLink').value = '';
       document.getElementById('prodStock').value = '';
-      document.getElementById('prodSample').checked = false;
       toggleProductTypeFields();
 
       document.getElementById('productFormTitle').innerHTML = `<i class="fa-solid fa-plus-circle text-theme-primary"></i> <span>إضافة منتج جديد</span>`;
@@ -2494,7 +2485,6 @@ BTC: bc1xxxx..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border borde
                 <span class="text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-zinc-300 font-bold">${p.category}</span>
                 ${p.extraImages && p.extraImages.length ? `<span class="text-[11px] text-theme-primary font-bold">+${p.extraImages.length} صور تفاصيل</span>` : ''}
                 ${p.featured ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-black">مميز ★</span>` : ''}
-                ${p.sample ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-black">عينة</span>` : ''}
                 ${(p.stock == null || p.stock === '') ? '' : (Number(p.stock) > 0 ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-black">مخزون ${p.stock}</span>` : `<span class="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 font-black">خلص</span>`)}
                 <span class="text-[11px] px-2 py-0.5 rounded-md font-black ${p.type === 'digital' ? 'bg-violet-500/20 text-violet-400' : p.type === 'service' ? 'bg-sky-500/20 text-sky-400' : 'bg-zinc-500/20 text-zinc-400'}">${p.type === 'digital' ? 'رقمي' : p.type === 'service' ? 'خدمة' : 'مادي'}</span>
                 ${p.type === 'digital' ? `<span class="text-[11px] font-bold ${((p.files || []).length || p.secretLink) ? 'text-emerald-400' : 'text-rose-400'}">${(p.files || []).length} ملفات${p.secretLink ? ' + رابط' : ''}${((p.files || []).length || p.secretLink) ? '' : ' — بدون تسليم!'}</span>` : ''}

@@ -69,7 +69,6 @@
         <span>•</span><span>{{ 'تسليم رقمي فوري' if p.type=='digital' else 'تنفيذ حسب الطلب' if p.type=='service' else 'شحن لكل المحافظات' }}</span>
       </div>
       <div class="pp-price"><b>{{ '{:,.0f}'.format(p.price|float) }} ج.م</b>{% if p.oldPrice and p.oldPrice > p.price %}<s>{{ '{:,.0f}'.format(p.oldPrice|float) }} ج.م</s>{% endif %}</div>
-      {% if p.sample %}<div class="pp-sample"><b>منتج تجريبي (عينة)</b> — السعر تقديري للعرض بس، ولسه مفيش مورّد أو تسعير نهائي.</div>{% endif %}
       {% if p.stock is defined and p.stock is not none and p.stock != '' %}
       <div class="pp-stock{% if (p.stock|int) <= 0 %} out{% endif %}">{% if (p.stock|int) <= 0 %}خلص من المخزون{% else %}متوفر: {{ p.stock|int }} قطعة{% endif %}</div>
       {% endif %}
