@@ -3035,13 +3035,24 @@ if ADMIN_ENABLED:
             t = th.setdefault(uid, {'uid': uid, 'last': '', 'lastWho': '', 'ts': 0, 'count': 0, 'unread': 0})
             t['last'] = x.get('text', '')[:120]; t['lastWho'] = x.get('who'); t['ts'] = created; t['count'] += 1
         seen = kv_get('chat_seen') or {}
+        live = {}
         for uid, t in th.items():
-            t['unread'] = sum(1 for m in _chat_rows(uid, seen.get(uid, 0)) if m['who'] == 'buyer')
             r = run('SELECT data FROM users WHERE id=?', (uid,), 'one')
-            if r:
-                ud = json.loads(r[0]); t['name'] = ud.get('name', ''); t['email'] = ud.get('email', ''); t['phone'] = ud.get('phone', '')
-        lst = sorted(th.values(), key=lambda t: -t['ts'])
+            if not r:
+                continue
+            ud = json.loads(r[0]); t['name'] = ud.get('name', ''); t['email'] = ud.get('email', ''); t['phone'] = ud.get('phone', '')
+            t['unread'] = sum(1 for m in _chat_rows(uid, seen.get(uid, 0)) if m['who'] == 'buyer')
+            live[uid] = t
+        lst = sorted(live.values(), key=lambda t: -t['ts'])
         return jsonify(threads=lst, unread=sum(1 for t in lst if t['unread']))
+
+    @app.delete(bc + '/api/chat/<uid>')
+    def a_chat_delete(uid):
+        e = need_admin()
+        if e: return e
+        _chat_init()
+        run('DELETE FROM chat_msgs WHERE uid=?', (uid,))
+        return jsonify(ok=True)
 
     @app.get(bc + '/api/chat/<uid>')
     def a_chat_thread(uid):
