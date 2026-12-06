@@ -433,7 +433,7 @@ def payment_methods():
     s = kv_get('settings') or {}
     pm = s.get('payments') or {}
     out = {}
-    for key in ('vodafone', 'instapay', 'crypto'):
+    for key in ('vodafone', 'usdt', 'ton', 'instapay', 'crypto'):
         m = pm.get(key) or {}
         if m.get('enabled'):
             out[key] = m
@@ -1027,8 +1027,8 @@ DEFAULT_LEGAL = {
 
 DEFAULT_SEO = {
     'title': '',
-    'description': 'متجر إلكتروني للمنتجات والخدمات الرقمية — تسليم فوري بعد تأكيد الدفع، دفع آمن بفودافون كاش وانستاباي وكريبتو، ودعم مباشر على واتساب.',
-    'keywords': 'متجر إلكتروني, منتجات رقمية, تسليم فوري, فودافون كاش, انستاباي, تصميمات, بوتات, كورسات',
+    'description': 'متجر إلكتروني للمنتجات والخدمات الرقمية — تسليم فوري بعد تأكيد الدفع، دفع بفودافون كاش وUSDT TRC20 وTON، ودعم مباشر على واتساب.',
+    'keywords': 'متجر إلكتروني, منتجات رقمية, تسليم فوري, فودافون كاش, USDT TRC20, TON, تصميمات, بوتات, كورسات',
     'ogImage': '',
 }
 
@@ -1478,7 +1478,7 @@ def product_facts(p):
     return '\n'.join(parts)
 
 
-PAY_LABELS = {'vodafone': 'فودافون كاش', 'instapay': 'انستاباي', 'crypto': 'كريبتو USDT'}
+PAY_LABELS = {'vodafone': 'فودافون كاش', 'usdt': 'USDT TRC20', 'ton': 'TON', 'instapay': 'انستاباي', 'crypto': 'كريبتو USDT'}
 
 
 def _real_value(v):
@@ -1582,7 +1582,7 @@ def local_answer(q, p=None):
         if not ship.get('enabled', True):
             return 'الشحن متوقف مؤقتاً دلوقتي. تقدر تسأل عن أي منتج رقمي أو خدمة متاحة على الموقع.'
         return 'الشحن لكل المحافظات، %s، والتوصيل من 2 إلى 5 أيام عمل حسب المحافظة. تقدر تتابع حالة الطلب من صفحة "مشترياتي".' % (('مصاريفه %d ج.م' % flat) if flat else 'ومجاني')
-    if has('دفع', 'فودافون', 'انستاباي', 'انستا باي', 'كريبتو', 'usdt', 'ادفع', 'أدفع'):
+    if has('دفع', 'فودافون', 'انستاباي', 'انستا باي', 'كريبتو', 'usdt', 'ton', 'ادفع', 'أدفع'):
         pm = payment_methods()
         if not pm:
             return 'الدفع متوقف مؤقتاً دلوقتي، جرب بعد شوية.'
