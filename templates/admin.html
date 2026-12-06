@@ -599,6 +599,9 @@
         <button onclick="switchAdminTab('support')" id="tabBtn-support" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-headset ml-1.5"></i> الدعم المباشر
         </button>
+        <button onclick="switchAdminTab('chat')" id="tabBtn-chat" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
+          <i class="fa-solid fa-comments"></i> محادثات العملاء <span id="chatBadge" class="hidden bg-orange-500 text-white text-[10px] px-1.5 py-0.5 rounded-full mr-1"></span>
+        </button>
         <button onclick="switchAdminTab('questions')" id="tabBtn-questions" class="admin-tab-btn flex-1 sm:flex-none px-5 py-2.5 rounded-xl font-black text-sm text-zinc-400 hover:text-white transition-all">
           <i class="fa-solid fa-circle-question ml-1.5"></i> الأسئلة
         </button>
@@ -682,6 +685,10 @@
                   <i class="fa-solid fa-folder-open text-violet-400"></i>
                   <span>اختيار من الملفات المرفوعة (تبويب الملفات الرقمية)</span>
                 </button>
+                <div>
+                  <label class="block text-xs font-bold text-zinc-400 mb-1">أو نص / كود يظهر بعد الدفع (كود تفعيل، حساب، تعليمات)</label>
+                  <textarea id="prodSecretText" dir="ltr" rows="3" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none focus:border-theme-primary"></textarea>
+                </div>
                 <div>
                   <label class="block text-xs font-bold text-zinc-400 mb-1">أو رابط سري (Mega / Drive / Telegram) يظهر بعد الدفع</label>
                   <input type="text" id="prodSecretLink" dir="ltr" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none focus:border-theme-primary" />
@@ -1095,6 +1102,22 @@
             <div class="flex justify-between items-center"><b id="supThreadTitle" class="text-sm"></b><button onclick="closeSupportThread()" class="text-xs text-zinc-400">إغلاق</button></div>
             <div id="supThreadMsgs" class="space-y-2 max-h-72 overflow-auto"></div>
             <div class="flex gap-2"><input id="supReplyInput" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white" placeholder="اكتب ردك..." onkeydown="if(event.key==='Enter')sendSupportReply()"><button onclick="sendSupportReply()" class="px-4 py-2 rounded-xl bg-theme-primary text-white text-sm font-black">إرسال</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminTab-chat" class="admin-tab-content hidden space-y-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 text-white space-y-4">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div><h3 class="text-lg font-black"><i class="fa-solid fa-comments text-orange-400 ml-1.5"></i> محادثات العملاء</h3>
+            <p class="text-xs text-zinc-400">كل عميل له محادثة من حسابه. اللي فيها رسالة جديدة عليها علامة. بيتحدث كل 5 ثواني.</p></div>
+            <button onclick="loadChatTab()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"><i class="fa-solid fa-rotate"></i> تحديث</button>
+          </div>
+          <div id="adminChatList" class="space-y-2.5"></div>
+          <div id="adminChatThread" class="hidden bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center"><b id="chatThreadTitle" class="text-sm"></b><button onclick="closeChatThread()" class="text-xs text-zinc-400">إغلاق</button></div>
+            <div id="chatThreadMsgs" class="space-y-2 max-h-72 overflow-auto"></div>
+            <div class="flex gap-2"><input id="chatReplyInput" class="flex-1 min-w-0 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white" placeholder="اكتب ردك..." onkeydown="if(event.key==='Enter')sendChatReply()"><button onclick="sendChatReply()" class="px-4 py-2 rounded-xl bg-theme-primary text-white text-sm font-black">إرسال</button></div>
           </div>
         </div>
       </div>
@@ -2407,6 +2430,8 @@
       if (tabName === 'support') { loadSupportTab(); }
       if (window._supT) { clearInterval(window._supT); window._supT = null; }
       if (tabName === 'support') window._supT = setInterval(function () { if (!document.hidden) { loadSupportTab(true); } }, 5000);
+      if (window._chT) { clearInterval(window._chT); window._chT = null; }
+      if (tabName === 'chat') { loadChatTab(); window._chT = setInterval(function () { if (!document.hidden) loadChatTab(true); }, 5000); }
       if (tabName === 'carts') loadCartsTab();
       if (tabName === 'addons') { loadAddonsTab(); showAddonPane('delivery'); }
       if (tabName === 'notify') loadNotifyForm();
@@ -2499,6 +2524,7 @@
       const description = document.getElementById('prodDescription').value.trim();
       const type = document.getElementById('prodType').value || 'physical';
       const secretLink = document.getElementById('prodSecretLink').value.trim();
+      const secretText = document.getElementById('prodSecretText').value.trim();
       const stockRaw = (document.getElementById('prodStock').value || '').trim();
       const stock = stockRaw === '' ? null : Math.max(0, parseInt(stockRaw, 10) || 0);
 
@@ -2507,12 +2533,12 @@
         document.getElementById('prodMainImage').focus();
         return;
       }
-      if (type === 'digital' && !tempProductFiles.length && !secretLink) {
+      if (type === 'digital' && !tempProductFiles.length && !secretLink && !secretText) {
         if (!confirm('منتج رقمي بدون ملفات أو رابط سري: العميل لن يستلم شيئاً بعد الدفع. متابعة؟')) return;
       }
 
       const featured = document.getElementById('prodFeatured').checked;
-      const extra = { type, files: [...tempProductFiles], secretLink };
+      const extra = { type, files: [...tempProductFiles], secretLink, secretText };
       try {
         if (mainImage.startsWith('data:')) {
           mainImage = await toFileUrl(mainImage, 'product-' + Date.now() + '.jpg');
@@ -2570,6 +2596,7 @@
       document.getElementById('prodStock').value = (p.stock == null || p.stock === '') ? '' : p.stock;
       document.getElementById('prodType').value = p.type || 'physical';
       document.getElementById('prodSecretLink').value = p.secretLink || '';
+      document.getElementById('prodSecretText').value = p.secretText || '';
       tempProductFiles = p.files ? [...p.files] : [];
       toggleProductTypeFields();
       renderProdFilesList();
@@ -2594,6 +2621,7 @@
       tempProductFiles = [];
       renderProdFilesList();
       document.getElementById('prodSecretLink').value = '';
+      document.getElementById('prodSecretText').value = '';
       document.getElementById('prodStock').value = '';
       toggleProductTypeFields();
 
@@ -2644,7 +2672,7 @@
                 ${p.featured ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-black">مميز ★</span>` : ''}
                 ${(p.stock == null || p.stock === '') ? '' : (Number(p.stock) > 0 ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-black">مخزون ${p.stock}</span>` : `<span class="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 font-black">خلص</span>`)}
                 <span class="text-[11px] px-2 py-0.5 rounded-md font-black ${p.type === 'digital' ? 'bg-violet-500/20 text-violet-400' : p.type === 'service' ? 'bg-sky-500/20 text-sky-400' : 'bg-zinc-500/20 text-zinc-400'}">${p.type === 'digital' ? 'رقمي' : p.type === 'service' ? 'خدمة' : 'مادي'}</span>
-                ${p.type === 'digital' ? `<span class="text-[11px] font-bold ${((p.files || []).length || p.secretLink) ? 'text-emerald-400' : 'text-rose-400'}">${(p.files || []).length} ملفات${p.secretLink ? ' + رابط' : ''}${((p.files || []).length || p.secretLink) ? '' : ' — بدون تسليم!'}</span>` : ''}
+                ${p.type === 'digital' ? `<span class="text-[11px] font-bold ${((p.files || []).length || p.secretLink || p.secretText) ? 'text-emerald-400' : 'text-rose-400'}">${(p.files || []).length} ملفات${p.secretLink ? ' + رابط' : ''}${((p.files || []).length || p.secretLink || p.secretText) ? '' : ' — بدون تسليم!'}</span>` : ''}
               </div>
               <h4 class="font-bold text-sm text-white mt-1">${p.name}</h4>
               <div class="text-xs font-black text-theme-primary mt-0.5">${p.price.toLocaleString()} ج.م</div>
@@ -3164,6 +3192,39 @@
     try { await adminFetch('/api/support/' + supCur, { method: 'POST', body: { text: t } }); await refreshSupportThread(); loadSupportTab(true); }
     catch (e) { showToast('تعذر الإرسال', 'error'); }
   }
+  var chatCur = null, chatNames = {};
+  async function loadChatTab(quiet) {
+    const box = document.getElementById('adminChatList');
+    try {
+      const d = await adminFetch('/api/chat');
+      const list = d.threads || [];
+      setChatBadge(d.unread || 0);
+      if (!list.length) { box.innerHTML = '<p class="text-xs text-zinc-500">مفيش محادثات لسه.</p>'; }
+      else box.innerHTML = list.map(function (t) { chatNames[t.uid] = t.name || t.email || 'عميل'; return `<button onclick="openChatThread('${t.uid}')" class="w-full text-right bg-zinc-950 border ${t.unread ? 'border-orange-500' : 'border-zinc-800'} rounded-2xl p-3 block">
+          <div class="flex justify-between gap-2"><b class="text-sm">${escapeHtml(t.name || 'عميل')} <span class="text-[11px] text-zinc-500" dir="ltr">${escapeHtml(t.email || '')}</span></b>${t.unread ? '<span class="text-[10px] bg-orange-500 text-white px-2 py-0.5 rounded-lg font-black">' + t.unread + ' جديد</span>' : ''}</div>
+          <p class="text-xs text-zinc-400 mt-1">${escapeHtml(t.last)}</p></button>`; }).join('');
+      if (chatCur) refreshChatThread();
+    } catch (e) { if (!quiet) box.innerHTML = '<p class="text-xs text-rose-400">تعذر التحميل</p>'; }
+  }
+  function setChatBadge(n) { var b = document.getElementById('chatBadge'); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); }
+  async function refreshChatThread() {
+    const d = await adminFetch('/api/chat/' + chatCur + '?read=1');
+    document.getElementById('chatThreadMsgs').innerHTML = (d.messages || []).map(function (m) { return `<div class="text-xs p-2 rounded-xl ${m.who === 'buyer' ? 'bg-zinc-800 text-white' : 'bg-orange-600 text-white mr-8'}">${escapeHtml(m.text)}</div>`; }).join('');
+  }
+  async function openChatThread(uid) {
+    chatCur = uid; document.getElementById('adminChatThread').classList.remove('hidden');
+    document.getElementById('chatThreadTitle').textContent = 'محادثة ' + (chatNames[uid] || '');
+    await refreshChatThread(); loadChatTab(true);
+  }
+  function closeChatThread() { chatCur = null; document.getElementById('adminChatThread').classList.add('hidden'); }
+  async function sendChatReply() {
+    const i = document.getElementById('chatReplyInput'), t = i.value.trim();
+    if (!t || !chatCur) return; i.value = '';
+    try { await adminFetch('/api/chat/' + chatCur, { method: 'POST', body: { text: t } }); await refreshChatThread(); loadChatTab(true); }
+    catch (e) { showToast('تعذر الإرسال', 'error'); }
+  }
+  setTimeout(function () { try { loadChatTab(true); } catch (e) {} }, 1500);
+  setInterval(function () { if (!document.hidden && !chatCur) { try { loadChatTab(true); } catch (e) {} } }, 30000);
   async function loadQuestionsTab() {
     const box = document.getElementById('adminQuestionsList');
     box.innerHTML = '<p class="text-xs text-zinc-500">جاري التحميل...</p>';

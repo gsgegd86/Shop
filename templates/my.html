@@ -62,6 +62,11 @@
       </div>
       <p class="text-[11px] text-zinc-500 mt-3 leading-relaxed">بتكسب نقاط على كل طلب مدفوع، وتقدر تحوّلها لخصم عند إتمام الطلب من السلة.</p>
     </section>
+    <section id="chatBox" class="card p-4 space-y-3">
+      <div class="font-black text-sm"><i class="fa-solid fa-comments"></i> محادثة مع المتجر</div>
+      <div id="chatMsgs" class="space-y-2 max-h-72 overflow-auto"></div>
+      <div class="flex gap-2"><input id="chatInput" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-zinc-300 text-sm" placeholder="اكتب رسالتك للمتجر..." onkeydown="if(event.key==='Enter')sendChat()"><button onclick="sendChat()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-black">إرسال</button></div>
+    </section>
     <div id="ordersList" class="space-y-4">
       <div class="card p-10 text-center text-zinc-400 text-sm font-bold">جاري التحميل...</div>
     </div>
@@ -354,6 +359,26 @@
       load();
     }
 
+    async function loadChat() {
+      try {
+        const r = await fetch('/api/chat', { cache: 'no-store', credentials: 'same-origin' });
+        if (!r.ok) return;
+        const d = await r.json();
+        const box = document.getElementById('chatMsgs');
+        const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+        box.innerHTML = (d.messages || []).length ? d.messages.map(m => `<div class="text-xs p-2.5 rounded-xl font-bold ${m.who === 'buyer' ? 'bg-zinc-100 text-zinc-800 ml-8' : 'bg-rose-600 text-white mr-8'}">${esc(m.text)}</div>`).join('') : '<p class="text-xs text-zinc-400 font-bold">ابدأ المحادثة، وهنرد عليك هنا.</p>';
+        if (stick) box.scrollTop = box.scrollHeight;
+      } catch (e) {}
+    }
+    async function sendChat() {
+      const i = document.getElementById('chatInput'), t = i.value.trim();
+      if (!t) return; i.value = '';
+      const r = await fetch('/api/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) });
+      if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.error || 'تعذر الإرسال'); }
+      loadChat();
+    }
+    loadChat();
+    setInterval(() => { if (!document.hidden) loadChat(); }, 5000);
     load();
   </script>
 </body>

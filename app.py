@@ -170,7 +170,7 @@ def parse_data_url(s, allow_any=False):
         raw = base64.b64decode(b64)
     except (ValueError, binascii.Error):
         return None, None
-    ok_mime = mime.startswith('image/') or (allow_any and mime in ('application/pdf', 'application/zip', 'application/x-zip-compressed', 'text/plain', 'application/octet-stream'))
+    ok_mime = mime.startswith('image/') or allow_any
     if not ok_mime or len(raw) > MAX_FILE_BYTES or not raw:
         return None, None
     return mime, raw
@@ -185,7 +185,7 @@ def issue_tokens(order):
             continue
         if any(d.get('productId') == p['id'] for d in dls):
             continue
-        if not (p.get('files') or p.get('secretLink')):
+        if not (p.get('files') or p.get('secretLink') or p.get('secretText')):
             continue
         tok = secrets.token_urlsafe(24)
         exp = time.time() + 30 * 86400
@@ -720,6 +720,10 @@ def download_page(token):
         parts.append('<div class="bg-zinc-800 rounded-2xl p-4 space-y-2"><p class="text-xs text-zinc-400 font-bold">رابطك الخاص:</p>'
                      '<a href="%s" target="_blank" rel="noopener" class="block break-all text-emerald-400 font-bold text-sm underline">%s</a></div>'
                      % (safe, safe))
+    if p.get('secretText'):
+        parts.append('<div class="bg-zinc-800 rounded-2xl p-4 space-y-2"><p class="text-xs text-zinc-400 font-bold">الكود / النص:</p>'
+                     '<pre id="stxt" dir="ltr" style="white-space:pre-wrap;word-break:break-all" class="text-emerald-300 font-bold text-sm">%s</pre>'
+                     '<button onclick="navigator.clipboard.writeText(document.getElementById(\'stxt\').innerText);this.innerText=\'تم النسخ\'" class="w-full bg-zinc-700 rounded-xl py-2 text-xs font-black">نسخ</button></div>' % hesc(p['secretText']))
     dn = o.get('deliveryNote')
     if dn:
         parts.append('<p class="text-xs text-zinc-300 bg-zinc-800 rounded-2xl p-3">%s</p>' % hesc(dn))
@@ -2974,6 +2978,96 @@ def cron_payments():
         except Exception:
             pass
     return jsonify(ok=True, processed=done)
+
+
+# ---------------- customer chat (account <-> shop) ----------------
+def _chat_init():
+    run('CREATE TABLE IF NOT EXISTS chat_msgs (id TEXT PRIMARY KEY, uid TEXT NOT NULL, data TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)')
+
+def _chat_rows(uid, after=0):
+    _chat_init()
+    out = []
+    for r in run('SELECT id, data, created FROM chat_msgs WHERE uid=? AND created>? ORDER BY created', (uid, after), 'all') or []:
+        x = json.loads(r[1]); out.append({'id': r[0], 'who': x.get('who'), 'text': x.get('text', ''), 'order': x.get('order', ''), 'ts': r[2]})
+    return out
+
+@app.get('/api/chat')
+def api_chat_get():
+    u = current_user()
+    if not u: return jsonify(error='unauthorized', login=True), 401
+    try: after = float(request.args.get('after') or 0)
+    except Exception: after = 0
+    return jsonify(messages=_chat_rows(u['id'], after))
+
+@app.post('/api/chat')
+def api_chat_send():
+    u = current_user()
+    if not u: return jsonify(error='unauthorized', login=True), 401
+    if limited('chat:' + u['id'], 40, 3600):
+        return jsonify(error='رسائل كتير، جرب بعد شوية'), 429
+    d = request.get_json(silent=True) or {}
+    text = clean(d.get('text'), 1000)
+    if not text: return jsonify(error='اكتب رسالتك'), 400
+    oid = clean(d.get('order'), 40)
+    if oid:
+        o = get_order(oid)
+        if not o or o.get('userId') != u['id']: oid = ''
+    _chat_init()
+    run('INSERT INTO chat_msgs (id, uid, data, created) VALUES (?,?,?,?)',
+        (secrets.token_hex(6), u['id'], json.dumps({'who': 'buyer', 'text': text, 'order': oid}, ensure_ascii=False), time.time()))
+    try:
+        notify_owner('رسالة جديدة من عميل', 'من: %s\n%s' % (u.get('name', ''), text))
+    except Exception:
+        pass
+    return jsonify(ok=True)
+
+if ADMIN_ENABLED:
+    bc = '/' + ADMIN_PATH
+
+    @app.get(bc + '/api/chat')
+    def a_chat_threads():
+        e = need_admin()
+        if e: return e
+        _chat_init()
+        th = {}
+        for uid, data, created in run('SELECT uid, data, created FROM chat_msgs ORDER BY created', (), 'all') or []:
+            x = json.loads(data)
+            t = th.setdefault(uid, {'uid': uid, 'last': '', 'lastWho': '', 'ts': 0, 'count': 0, 'unread': 0})
+            t['last'] = x.get('text', '')[:120]; t['lastWho'] = x.get('who'); t['ts'] = created; t['count'] += 1
+        seen = kv_get('chat_seen') or {}
+        for uid, t in th.items():
+            t['unread'] = sum(1 for m in _chat_rows(uid, seen.get(uid, 0)) if m['who'] == 'buyer')
+            r = run('SELECT data FROM users WHERE id=?', (uid,), 'one')
+            if r:
+                ud = json.loads(r[0]); t['name'] = ud.get('name', ''); t['email'] = ud.get('email', ''); t['phone'] = ud.get('phone', '')
+        lst = sorted(th.values(), key=lambda t: -t['ts'])
+        return jsonify(threads=lst, unread=sum(1 for t in lst if t['unread']))
+
+    @app.get(bc + '/api/chat/<uid>')
+    def a_chat_thread(uid):
+        e = need_admin()
+        if e: return e
+        msgs = _chat_rows(uid)
+        if request.args.get('read') == '1':
+            seen = kv_get('chat_seen') or {}
+            seen[uid] = time.time(); kv_set('chat_seen', seen)
+        return jsonify(messages=msgs)
+
+    @app.post(bc + '/api/chat/<uid>')
+    def a_chat_reply(uid):
+        e = need_admin()
+        if e: return e
+        text = clean((request.get_json(silent=True) or {}).get('text'), 1000)
+        if not text: return jsonify(error='empty'), 400
+        if not run('SELECT id FROM users WHERE id=?', (uid,), 'one'): return jsonify(error='no user'), 404
+        _chat_init()
+        run('INSERT INTO chat_msgs (id, uid, data, created) VALUES (?,?,?,?)',
+            (secrets.token_hex(6), uid, json.dumps({'who': 'owner', 'text': text}, ensure_ascii=False), time.time()))
+        seen = kv_get('chat_seen') or {}
+        seen[uid] = time.time(); kv_set('chat_seen', seen)
+        try: add_notif(uid, 'رد جديد من المتجر', text[:100])
+        except Exception: pass
+        return jsonify(ok=True)
 
 
 if __name__ == '__main__':
